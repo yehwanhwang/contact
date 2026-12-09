@@ -1,0 +1,4 @@
+{
+  "//": "server/ 의 파일은 구글 Apps Script에 그대로 붙여 넣는 일반 스크립트다(모듈이 아니다). Node 테스트는 require 로 읽는다.",
+  "type": "commonjs"
+}

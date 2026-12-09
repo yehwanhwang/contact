@@ -1,0 +1,71 @@
+/* 미리 보기 전용. 앱의 모양(css/app.css)은 그대로 두고, 위쪽 띠와 미리 보기 화면의 여백만 다룬다. */
+
+/* 미리 보기는 화면 틀이 위아래 안전 영역을 이미 비워 준다. 옆 여백은 기기의 옆 막대를 피한다. */
+.app {
+  padding-block: 12px 56px;
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+}
+
+.welcome {
+  min-height: max(440px, calc(100dvh - 250px));
+}
+
+/* 앱의 것이 아님을 알 수 있게: 점선 테두리, 작은 글자 */
+.demo-bar {
+  max-width: 520px;
+  margin: 0 auto;
+  padding-block: 12px 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.demo-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--outline);
+  border-radius: 22px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.demo-box b {
+  color: var(--ink);
+}
+
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-row label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.demo-row select,
+.demo-row button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-row select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.demo-row button:active {
+  background: var(--soft-press);
+}

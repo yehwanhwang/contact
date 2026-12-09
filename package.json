@@ -1,0 +1,20 @@
+{
+  "name": "family-sos",
+  "version": "3.5.1",
+  "private": true,
+  "type": "module",
+  "description": "비상연락망 — 카톡 링크로 여는 웹페이지(GitHub Pages) + 구글 시트와 Apps Script 서버. 연락이 안 될 때 가족이 전화할 사람을 적어 두고, 링크를 만든 사람이 받아 줘야 서로 본다",
+  "scripts": {
+    "build": "node server/build.mjs",
+    "dev": "node tests/harness/server.mjs",
+    "demo": "node demo/serve.mjs",
+    "fonts": "node tools/fonts.mjs",
+    "test": "npm run test:unit && npm run test:server && npm run test:e2e",
+    "test:unit": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\"",
+    "test:server": "node --test --test-reporter=spec \"tests/server/*.test.mjs\"",
+    "test:e2e": "node --test --test-reporter=spec --test-concurrency=1 \"tests/e2e/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

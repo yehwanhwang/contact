@@ -1,0 +1,1923 @@
+/* 비상연락망 — 화면
+
+   쓰는 사람: 부모님까지. 본문 글자는 17px(1.0625rem)에서 시작하고 폰의 글자 크기 설정만큼 커진다.
+       누르는 곳은 높이 44px 이상(주요 버튼은 54px).
+   밝기: 폰 설정을 따른다(prefers-color-scheme).
+       밝은 화면 폰은 옅은 회색 바탕에 흰 카드, 어두운 화면 폰은 깊은 바탕에 한 단계 밝은 카드.
+   글자 크기: 폰 설정을 따른다. 글자 크기는 모두 rem 이라, 크롬(안드로이드)은 <meta name="text-scale">,
+       아이폰은 아래의 -apple-system-body 로 폰의 글자 크기만큼 커진다. 글자가 커지거나 화면을 확대해 폭이 좁아지면
+       (em 기준 미디어 쿼리) 이름과 번호가 들어갈 자리를 먼저 준다. 줄 높이는 단위 없이, 칸 높이는 min-height 로만.
+   색: 바탕과 글자는 무채색. 색은 두 군데에만 쓴다.
+       노랑(#ffcc00)  전화 버튼, 그 화면에서 할 일 버튼, 지금 볼 것을 알리는 카드. 지우기와 끊기만 빨강.
+                     카카오로 들어가는 버튼만 카카오가 정한 노랑(#fee500)이다.
+       사람의 색      가족마다 이름 칸(두 글자)에 여섯 가지 부드러운 색 가운데 하나를 준다. 줄을 빨리 알아보게 한다.
+       입력 칸과 고르지 않은 소속 칩의 둘레는 바탕과 3:1 이상(--outline). 버튼은 테두리 없이 면으로 그린다.
+   모양: 카드는 22px 둥근 면(테두리 없이 바탕과의 밝기 차이로), 버튼은 16px, 이름 칸은 둥근 네모.
+   글꼴: VZ Sans(Pretendard 를 한글 2,350자로 줄인 가변 글꼴, 굵기 400~800). 내려받기 전에는 기기 글꼴로 보인다.
+   움직임: 누르면 살짝 눌리고, 창은 아래에서 올라오고, 화면은 통째로 옆으로 넘어간다.
+           '움직임 줄이기'를 켠 기기에서는 모두 끈다. */
+
+@font-face {
+  font-family: 'VZ Sans';
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('../fonts/vz-sans-var.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: dark;
+  --font: 'VZ Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  --bg: #111214;
+  --surface: #1c1d21;
+  --sheet: #23242a;
+  --field: rgba(255, 255, 255, 0.05);
+  --soft: rgba(255, 255, 255, 0.07);
+  --soft-press: rgba(255, 255, 255, 0.13);
+  --outline: #7f848f; /* 입력 칸과 칩의 둘레: 바탕·카드·창과 3:1 이상 */
+  --ink: #f3f4f6;
+  --ink-2: #b7bbc4;
+  --ink-3: #8f949f;
+  --line: rgba(255, 255, 255, 0.07);
+  --grab: rgba(255, 255, 255, 0.22);
+  --accent: #ffcc00;
+  --accent-press: #efbf00;
+  --accent-ink: #17181c;
+  --highlight: rgba(255, 204, 0, 0.11); /* 지금 볼 것을 알리는 카드의 바탕 */
+  --highlight-edge: rgba(255, 204, 0, 0.42);
+  --stale-bg: transparent;
+  --stale-ink: #ffcc00;
+  --busy: #ffcc00;
+  --focus-gap: #17181c;
+  --danger: #ff6b63;
+  --danger-ink: #17181c;
+  --kakao: #fee500;
+  --kakao-ink: rgba(0, 0, 0, 0.85);
+  --tip: #34363d;
+  --tip-ink: #f3f4f6;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --card-shadow: none;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+  /* 사람의 색(이름 칸): 바탕과 글자 */
+  --t1: #1e3157;
+  --t1-ink: #a9c7ff;
+  --t2: #15402f;
+  --t2-ink: #8fe0b8;
+  --t3: #4a2e12;
+  --t3-ink: #ffc78a;
+  --t4: #4d1f38;
+  --t4-ink: #ffb1d3;
+  --t5: #35275c;
+  --t5-ink: #cdbcff;
+  --t6: #0f3f47;
+  --t6-ink: #8adfea;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+/* 밝은 화면 폰: 옅은 회색 바탕에 흰 카드 */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f2f3f6;
+    --surface: #ffffff;
+    --sheet: #ffffff;
+    --field: rgba(23, 26, 33, 0.03);
+    --soft: rgba(23, 26, 33, 0.06);
+    --soft-press: rgba(23, 26, 33, 0.11);
+    --outline: #868b96;
+    --ink: #16181d;
+    --ink-2: #4b505b;
+    --ink-3: #676d79;
+    --line: rgba(23, 26, 33, 0.07);
+    --grab: rgba(23, 26, 33, 0.18);
+    --highlight: #fff5c7;
+    --highlight-edge: transparent;
+    --stale-bg: #fff0b3;
+    --stale-ink: #16181d;
+    --busy: #16181d;
+    --danger: #d42a27;
+    --danger-ink: #ffffff;
+    --tip: #23252b;
+    --tip-ink: #ffffff;
+    --scrim: rgba(17, 20, 28, 0.42);
+    --card-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 8px 24px -16px rgba(22, 24, 29, 0.12);
+    --shadow: 0 1px 2px rgba(22, 24, 29, 0.05), 0 18px 40px -22px rgba(22, 24, 29, 0.26);
+    --t1: #e1ecff;
+    --t1-ink: #1f4fbf;
+    --t2: #dcf5e7;
+    --t2-ink: #11714a;
+    --t3: #ffe9d2;
+    --t3-ink: #a14a06;
+    --t4: #ffe1ee;
+    --t4-ink: #b02a66;
+    --t5: #ebe5ff;
+    --t5-ink: #5a3ec8;
+    --t6: #d8f3f6;
+    --t6-ink: #0d6976;
+  }
+}
+
+/* 아이폰(사파리, 카카오톡 안 화면): 폰의 '텍스트 크기'를 따른다. 기본 크기에서는 1rem 이 17px 이 된다.
+   크롬은 index.html 의 <meta name="text-scale" content="scale"> 로 따른다(이때 루트 글자 크기는 손대지 않는다). */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: default) {
+  :root {
+    font: -apple-system-body;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  font-synthesis: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty; /* 마지막 줄에 한두 낱말만 남지 않게 */
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+fieldset {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
+}
+
+/* 글 속 링크: 노란 밑줄 */
+.link,
+.doc a:not(.back) {
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* 따로 선 링크(개인정보 처리방침)는 누르는 곳을 44px 로 */
+.link {
+  display: inline-block;
+  padding-block: 12px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* 화면이 바뀌면 초점을 제목(h1)으로 옮긴다(main.js). 누를 수 있는 것이 아니라 테두리는 그리지 않는다. */
+h1[tabindex='-1']:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── 틀 ───────────────────────────────────────────── */
+
+.app {
+  max-width: 32.5rem;
+  margin: 0 auto;
+  padding: calc(var(--safe-t) + 12px) 18px calc(var(--safe-b) + 56px);
+}
+
+.app > * + * {
+  margin-top: 14px;
+}
+
+.app > .section {
+  margin-top: 26px;
+}
+
+.section > * + * {
+  margin-top: 10px;
+}
+
+.top h1 {
+  font-size: 1.625rem;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+.top .sub {
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+/* 두세 줄짜리 짧은 글은 줄 길이를 고르게 */
+h1,
+h2,
+.top .sub,
+.row-sub,
+.lead {
+  text-wrap: balance;
+}
+
+.top.row-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.top.person-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.me-tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 44px;
+  margin-left: -8px;
+  padding: 0 12px 0 4px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.back:active {
+  background: var(--soft);
+}
+
+.back + .top {
+  margin-top: 4px;
+}
+
+.icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.section-title {
+  padding: 0 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.count {
+  color: var(--ink-3);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.count b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.lead {
+  font-size: 1.0625rem;
+  color: var(--ink-2);
+}
+
+.fine {
+  padding: 0 6px;
+  font-size: 0.875rem;
+  color: var(--ink-3);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.stack > * + * {
+  margin-top: 10px;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row-actions.center {
+  justify-content: center;
+}
+
+/* ── 카드와 목록 ──────────────────────────────────── */
+
+.card {
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.card.pad {
+  padding: 18px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 6px;
+}
+
+.card-head h2 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* 줄 사이의 가는 금: 양쪽을 띄워 카드 가장자리에 닿지 않게 */
+.list > li + li {
+  position: relative;
+}
+
+.list > li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: var(--line);
+}
+
+.list.in-sheet {
+  border-radius: 16px;
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px 12px 16px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.row:active {
+  background: var(--soft);
+}
+
+.row.static {
+  cursor: default;
+}
+
+.row.static:active {
+  background: none;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.row-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.row-sub {
+  margin-top: 1px;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.row-trail {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chev {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: -4px;
+  color: var(--ink-3);
+}
+
+/* 이름 칸(두 글자), 아이콘 칸, 더하기 칸: 둥근 네모 */
+.avatar,
+.tile,
+.add-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 34%;
+  background: var(--soft);
+  color: var(--ink);
+  line-height: 1;
+}
+
+.avatar {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.tile .icon,
+.add-mark .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* 사람의 색: 가족마다 여섯 가지 가운데 하나(model.js 의 toneOf) */
+.avatar.t1 { background: var(--t1); color: var(--t1-ink); }
+.avatar.t2 { background: var(--t2); color: var(--t2-ink); }
+.avatar.t3 { background: var(--t3); color: var(--t3-ink); }
+.avatar.t4 { background: var(--t4); color: var(--t4-ink); }
+.avatar.t5 { background: var(--t5); color: var(--t5-ink); }
+.avatar.t6 { background: var(--t6); color: var(--t6-ink); }
+
+/* 나: 색 대신 먹색 */
+.avatar.me {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.avatar.lg {
+  width: 3.75rem;
+  height: 3.75rem;
+  font-size: 1.125rem;
+}
+
+/* 더하기 줄(가족 연결하기, 연락처 넣기): 점선 칸에 더하기 */
+.add-mark {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--outline);
+  color: var(--ink-2);
+}
+
+.row.add .row-title {
+  color: var(--ink-2);
+}
+
+/* 방금 받아 준 사람: 목록을 읽어 오는 동안 */
+.row.joining .row-sub {
+  color: var(--ink-3);
+}
+
+/* 한 단계 낮춘 카드(남은 준비): 제목만 작게 */
+.card.quiet .card-head {
+  padding-bottom: 2px;
+}
+
+.card.quiet .card-head h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.empty {
+  padding: 18px;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+.empty-title {
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.list-note {
+  padding: 16px 18px;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+/* 오른쪽 위의 작은 버튼(설정) */
+.chip-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.15s var(--ease), background-color 0.15s;
+}
+
+.chip-btn:active {
+  transform: scale(0.96);
+  background: var(--soft-press);
+}
+
+/* 시작하기·남은 준비: 남은 일만 보여 준다. 다음 할 일 하나에만 버튼이 있고, 나머지는 줄이다.
+   시작하기의 일에는 차례 번호가 붙는다(빈 동그라미는 눌러서 체크하는 칸처럼 보였다). */
+.tick {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 얼마나 왔는지: 세 칸짜리 막대(한 일은 노랑) */
+.meter {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.meter i {
+  width: 18px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--soft-press);
+}
+
+.meter i.on {
+  background: var(--accent);
+}
+
+.checklist .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.step-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.step-ask .tick {
+  margin-top: -1px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.step-now {
+  padding: 10px 18px 18px;
+}
+
+.step-now .row-sub {
+  margin-top: 4px;
+  padding-left: 36px;
+  font-size: 0.9375rem;
+}
+
+.step-now .btn {
+  margin-top: 14px;
+  text-decoration: none;
+}
+
+/* 내 할 일은 끝났고 가족을 기다리는 중: 번호에 노란 테두리 */
+.step.waiting .tick {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--ink);
+}
+
+.row.step {
+  min-height: 62px;
+}
+
+.row.step .row-title {
+  font-weight: 500;
+}
+
+/* ── 버튼 ─────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.15s var(--ease), background-color 0.15s;
+}
+
+.btn:active {
+  transform: scale(0.97);
+  background: var(--accent-press);
+}
+
+.btn.block {
+  display: flex;
+  width: 100%;
+}
+
+.btn.tall {
+  min-height: 58px;
+}
+
+/* 보조 버튼: 테두리 없이 옅은 면 */
+.btn.soft {
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.btn.soft:active {
+  background: var(--soft-press);
+}
+
+.btn.kakao {
+  background: var(--kakao);
+  color: var(--kakao-ink);
+}
+
+.btn.danger {
+  background: var(--danger);
+  color: var(--danger-ink);
+}
+
+.btn.text {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.btn.text:active {
+  background: var(--soft);
+}
+
+.btn.danger-text {
+  color: var(--danger);
+}
+
+.btn.small {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+}
+
+.btn[disabled],
+.row[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn[aria-busy='true']::after,
+.row[aria-busy='true']::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* 방금 됐다는 표시(넣었어요, 복사했어요): 글자가 바뀌고 체크가 튀어 오른다 */
+.btn[data-flash] .icon {
+  animation: pop 0.4s var(--spring);
+}
+
+/* ── 한 사람: 비상연락처 줄 ───────────────────────── */
+/* 가족의 목록은 줄 전체가 전화 링크다(오른쪽의 노란 '전화'는 그 표시). 내 목록은 줄 전체가 고치기 버튼이다. */
+
+.contact-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 14px 12px 18px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+div.contact-main {
+  cursor: default;
+}
+
+a.contact-main:active,
+button.contact-main:active {
+  background: var(--soft);
+}
+
+.contact-main .row-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
+/* 전화: 노란 알약. 노랑은 전화, 그 화면에서 할 일 버튼, 지금 볼 것을 알리는 카드에만 쓴다 */
+.call {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  transition: transform 0.15s var(--ease), background-color 0.15s;
+}
+
+.call .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 2.1;
+}
+
+.contact-main:active .call {
+  transform: scale(0.96);
+  background: var(--accent-press);
+}
+
+.edit-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.edit-mark .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.num {
+  font-size: 0.9375rem;
+  white-space: nowrap; /* 번호는 가운데서 줄을 바꾸지 않는다 */
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 6px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.note .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 1px;
+  color: var(--ink-3);
+}
+
+.hint-box {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.hint-box b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.log li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: 0.9375rem;
+}
+
+.log li + li {
+  border-top: 1px solid var(--line);
+}
+
+.log .when {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.card.pad > * + * {
+  margin-top: 10px;
+}
+
+/* ── 입력 ─────────────────────────────────────────── */
+
+.field > label {
+  display: block;
+  margin-bottom: 6px;
+  padding: 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.field .hint {
+  margin-top: 6px;
+  padding: 0 4px;
+  font-size: 0.875rem;
+  color: var(--ink-3);
+}
+
+.input {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--outline);
+  font-size: 1.0625rem;
+  appearance: none;
+  transition: box-shadow 0.15s;
+}
+
+.input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+}
+
+.input.big {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.input:focus-visible {
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px var(--outline), 0 0 0 2px var(--focus-gap);
+}
+
+.input[aria-invalid='true']:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--danger), 0 0 0 2px var(--focus-gap);
+}
+
+.error {
+  padding: 0 4px;
+  margin-top: 6px;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+/* 어디 분이세요? — 라디오를 알약 버튼처럼 */
+.tags {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.tags legend {
+  padding: 0 4px;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+}
+
+.chip input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--outline);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  pointer-events: none;
+  transition: background-color 0.18s, color 0.18s, transform 0.18s var(--ease);
+}
+
+.chip input:active + span {
+  transform: scale(0.95);
+}
+
+.chip input:checked + span {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--surface);
+  font-weight: 700;
+}
+
+.chip input:focus-visible + span {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
+}
+
+.tags .input {
+  margin-top: 10px;
+}
+
+.added {
+  padding: 0 6px;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+.added b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ── 연결 ─────────────────────────────────────────── */
+
+.linkbox {
+  padding: 0 6px;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: all;
+}
+
+.invite-card {
+  padding: 20px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+.invite-title {
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+
+.member-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.member-chips li {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.member-chips li.me {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+/* 순서가 있는 안내(첫 화면) */
+.steps {
+  counter-reset: step;
+  padding: 8px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  font-size: 1rem;
+}
+
+.steps.plain {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.steps li {
+  counter-increment: step;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 받아 주기, 기다리기, 명절 점검 ─────────────── */
+
+/* 지금 볼 것을 알리는 카드(들어오려는 사람, 명절 점검): 노란 기운이 도는 바탕 */
+.card.asks,
+.card.season {
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 1px var(--highlight-edge);
+}
+
+.avatar.ask,
+.tile.accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.waits > .wait + .wait {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.wait > * + * {
+  margin-top: 4px;
+}
+
+.wait-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.wait .muted {
+  font-size: 0.9375rem;
+}
+
+.wait .btn {
+  margin-top: 10px;
+}
+
+/* 명절 점검 카드 */
+.card.season {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  text-decoration: none;
+}
+
+/* 받아 주기 창의 고르기 줄: 미리 골라 둔 것이 없다 */
+.choices .row {
+  min-height: 70px;
+}
+
+/* 목록 위의 "2026년 추석에 확인" */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.checked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.checked .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+/* 확인한 지 오래됐다: 어두운 화면에서는 노란 글자, 밝은 화면에서는 노란 형광펜 */
+.checked.stale,
+.stale {
+  padding: 0 6px;
+  margin-left: -6px;
+  border-radius: 6px;
+  background: var(--stale-bg);
+  color: var(--stale-ink);
+  font-weight: 600;
+}
+
+.checked.stale {
+  margin-left: 0;
+}
+
+.btn.ask-check {
+  margin-top: 12px;
+}
+
+/* 급할 때 바로 찾게 */
+.prep h2,
+.examples h2 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.prep .muted {
+  font-size: 0.9375rem;
+}
+
+.plain-list li {
+  padding: 6px 0;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.plain-list b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.keep {
+  white-space: nowrap;
+}
+
+/* 좁아져도 끊지 않는 것(오류 문구 속 예시 번호) */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ── 좁을 때: 화면을 확대했거나 폰 글자를 키운 경우 ──────────────
+   em 기준이라 폰 글자가 커지면 같이 넓어진다(390px 폰: 글자 약 125% 부터, 또는 화면 130% 확대부터).
+   이름과 번호가 가운데서 끊기지 않게 이름 칸·아이콘 칸을 치우고, '전화'는 아이콘만 남긴다. */
+@media (max-width: 18.75em) {
+  .row > .avatar,
+  .row > .tile,
+  .row > .add-mark {
+    display: none;
+  }
+
+  .call {
+    padding: 0 13px;
+  }
+
+  .call .label {
+    display: none;
+  }
+
+  .keep {
+    white-space: normal;
+  }
+
+  .meter {
+    display: none;
+  }
+}
+
+/* 아주 좁을 때(390px 폰에서 글자 약 165% 부터): 꺾쇠를 치우고, '전화'는 이름과 번호 아래로 내린다 */
+@media (max-width: 15em) {
+  .app {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .row {
+    gap: 10px;
+    padding-left: 14px;
+    padding-right: 12px;
+  }
+
+  .row > .chev {
+    display: none;
+  }
+
+  .top.person-top > .avatar {
+    display: none;
+  }
+
+  .contact-main {
+    flex-wrap: wrap;
+  }
+
+  .contact-main .row-text {
+    flex-basis: 100%;
+  }
+
+  .contact-main .call {
+    margin-left: auto;
+  }
+}
+
+/* ── 개인정보 처리방침(privacy.html) ─────────────── */
+
+.doc h2 {
+  margin-top: 30px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.doc h2 + * {
+  margin-top: 10px;
+}
+
+.doc p:not(.lead):not(.sub),
+.doc li {
+  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.doc ul + p {
+  margin-top: 10px;
+}
+
+.doc li {
+  position: relative;
+  padding-left: 16px;
+}
+
+.doc li + li {
+  margin-top: 8px;
+}
+
+.doc li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.72em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.doc b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.doc .todo {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fff0b3;
+  color: #16181d;
+}
+
+/* ── 첫 화면 ──────────────────────────────────────── */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 68px);
+  padding-top: 6vh;
+}
+
+.welcome > * + * {
+  margin-top: 16px;
+}
+
+.welcome-foot {
+  margin-top: auto;
+  padding-top: 28px;
+}
+
+.welcome-foot > * + * {
+  margin-top: 12px;
+}
+
+.welcome-foot .fine,
+.fine.center {
+  text-align: center;
+}
+
+/* 서비스 표시: 노란 둥근 네모 */
+.mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 34%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.mark .icon {
+  width: 2.125rem;
+  height: 2.125rem;
+  stroke-width: 1.7;
+}
+
+.welcome h1 {
+  font-size: clamp(2rem, 9vw, 2.375rem);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.notice-page {
+  padding-top: 12vh;
+}
+
+.notice-page > * + * {
+  margin-top: 14px;
+}
+
+.notice-page h1 {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+
+/* 스크립트가 뜨기 전에 보이는 화면 */
+.boot {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding-top: 30vh;
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  animation: blink 1s ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* ── 불러오는 중 ──────────────────────────────────── */
+
+body.busy::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  height: 3px;
+  width: 40%;
+  border-radius: 0 3px 3px 0;
+  background: var(--busy);
+  animation: busy 1s ease-in-out infinite;
+}
+
+/* 0.6초가 넘으면 글로도 알려 준다 */
+body.busy::after {
+  content: '불러오는 중';
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 24px);
+  z-index: 70;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--tip);
+  color: var(--tip-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  animation: late 0.3s 0.6s var(--ease-out) forwards;
+}
+
+/* ── 창(시트)과 알림 ──────────────────────────────── */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* 키보드가 올라오면 창을 그 위로 올린다(--kb: ui.js 가 키보드에 가려진 높이를 적는다) */
+  padding-bottom: var(--kb, 0px);
+  background: var(--scrim);
+  animation: fade 0.22s ease-out;
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 32.5rem;
+  max-height: calc(92dvh - var(--kb, 0px));
+  overflow: auto;
+  padding: 26px 20px calc(var(--safe-b) + 24px);
+  border-radius: 28px 28px 0 0;
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  animation: sheet-in 0.36s var(--ease);
+}
+
+/* 잡는 곳 모양의 짧은 막대 */
+.sheet::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 999px;
+  background: var(--grab);
+}
+
+.backdrop.closing {
+  animation: fade 0.2s ease-in reverse forwards;
+}
+
+.backdrop.closing .sheet {
+  animation: sheet-out 0.2s ease-in forwards;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sheet-head h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.sheet-body > * + * {
+  margin-top: 14px;
+}
+
+.sheet-body > .muted {
+  font-size: 0.9375rem;
+}
+
+.x {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.x:active {
+  transform: scale(0.92);
+  background: var(--soft-press);
+}
+
+.x .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.actions > * {
+  flex: 1;
+}
+
+.toasts {
+  position: fixed;
+  bottom: calc(var(--safe-b) + 20px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 27.5rem;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--tip);
+  color: var(--tip-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  animation: toast-in 0.45s var(--spring);
+}
+
+.toasts.over-sheet {
+  top: calc(var(--safe-t) + 10px);
+  bottom: auto;
+}
+
+.toasts.over-sheet .toast {
+  animation-name: toast-down;
+}
+
+@media (min-width: 35em) {
+  .backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .sheet {
+    border-radius: 28px;
+    padding-bottom: 24px;
+  }
+
+  .sheet::before {
+    display: none;
+  }
+}
+
+/* ── 움직임 ───────────────────────────────────────── */
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes busy {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes late {
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+@keyframes toast-down {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.94);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.5);
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* 화면 전환: 깊이 들어갈 때는 오른쪽에서, 돌아올 때는 왼쪽에서. 화면이 통째로 움직이고, 이름만 따로 날아가지 않는다. */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-nav='forward']::view-transition-old(root) {
+  animation: vt-out-left 0.2s var(--ease) both;
+}
+
+html[data-nav='forward']::view-transition-new(root) {
+  animation: vt-in-right 0.34s var(--ease) both;
+}
+
+html[data-nav='back']::view-transition-old(root) {
+  animation: vt-out-right 0.2s var(--ease) both;
+}
+
+html[data-nav='back']::view-transition-new(root) {
+  animation: vt-in-left 0.34s var(--ease) both;
+}
+
+@keyframes vt-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes vt-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes vt-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes vt-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+/* 화면 전환이 안 되는 브라우저에서는 새 화면이 살짝 떠오른다 */
+@supports not (view-transition-name: none) {
+  .app {
+    animation: page-in 0.24s var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001s !important;
+    animation-delay: 0s !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  body.busy::after {
+    animation-delay: 0.6s !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* 내 전화번호를 아직 안 적은 사람에게 한 번 묻는 카드 */
+.my-phone {
+  display: grid;
+  gap: 6px;
+}
+
+.my-phone .btn {
+  margin-top: 10px;
+}
+
+/* 폰 연락처에서 고르기: 버튼 아래의 할 일 한 줄, 아무도 넘어오지 않았을 때의 안내 */
+.pick-how {
+  padding: 0 6px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.pick-how b,
+.pick-note b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pick-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 1px var(--highlight-edge);
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+
+.pick-note .icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 1px;
+}
+
+/* 안내가 떠 있는 동안에는 같은 말을 두 번 하지 않는다 */
+.pick-note:not([hidden]) + .pick-how {
+  display: none;
+}
