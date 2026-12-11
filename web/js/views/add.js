@@ -1,6 +1,7 @@
 // 연락처 넣기. 폰마다 방법이 다르고, 화면에는 그 폰에서 가장 쉬운 방법 하나를 먼저 보여 준다.
 //  안드로이드 크롬   폰의 연락처 화면을 띄워 여러 명을 고른다(Contact Picker). 고른 사람만 넘어오고, '완료'를 누르면 바로 들어가 내 목록이 열린다.
 //                   직접 적는 칸은 '직접 적기'를 누르거나, 고르기에서 아무도 넘어오지 않았을 때 펼쳐진다.
+//                   고른 사람이 넘어오지 않는 크롬(device.js 의 pickContacts)에서는 고르기를 치우고 직접 적는 칸만 둔다.
 //  아이폰 사파리     이름 칸을 누르면 키보드 위의 '연락처 자동 완성'으로 한 명씩 채운다.
 //  그 밖의 안드로이드 카카오톡 안 화면, 삼성 인터넷 등. 고르기가 안 되므로 크롬으로 여는 버튼을 먼저 보여 주고, 그 아래에 직접 적는 칸을 둔다.
 //  아이폰 카카오톡   사파리로 여는 버튼과 직접 적는 칸.
@@ -12,7 +13,7 @@
 // 폰 연락처에서 골라 넣으면 어디서 왔든 내 목록으로 간다(방금 들어간 분이 보이게).
 import { h, fill, icon, run, flash, toast, errorText } from '../ui.js';
 import { normalizePhone, formatPhone, extractContact } from '../phone.js';
-import { canPickContacts, pickContacts, isKakaoInApp, isIOS, isAndroid, hasContactAutofill, openExternalHref, openInChromeHref } from '../device.js';
+import { canPickContacts, pickContacts, pickLost, isKakaoInApp, isIOS, isAndroid, hasContactAutofill, openExternalHref, openInChromeHref } from '../device.js';
 import { CONTACT_LIMIT, checkedNow, touchHome } from '../model.js';
 import { backLink, tagPicker, field, fieldError, clearFieldErrors, phoneError, phoneInput } from './forms.js';
 
@@ -65,9 +66,12 @@ export async function addView(page, { home, up, cameFrom, data }) {
       data.syncPerson(id); // 새로 넣은 분의 id 를 받아 온다(받아야 고칠 수 있다)
     });
   }
-  const canPick = canPickContacts();
+  // 이 폰의 크롬에서는 고른 사람이 넘어오지 않는다(앞서 해 봤다): 고르기를 내지 않고 직접 적게 한다. 크롬에서 열라는 안내도 없다(이미 크롬이다).
+  let lost = canPickContacts() && pickLost();
+  const canPick = canPickContacts() && !lost;
+  const LOST_TEXT = '이 폰의 크롬에서는 폰 연락처에서 고른 분이 넘어오지 않아요. 이름과 전화번호를 직접 적어 주세요.';
   // 고르기가 안 되는 폰에서 고를 수 있는 브라우저로 가는 길: 안드로이드는 크롬, 아이폰 카카오톡은 사파리
-  const outside = canPick ? null
+  const outside = canPick || lost ? null
     : isAndroid() ? { href: openInChromeHref(), label: '크롬에서 열기', text: '폰 연락처에서 여러 명을 한 번에 골라 넣으려면 크롬에서 열어 주세요.' }
       : isIOS() && isKakaoInApp() ? { href: openExternalHref(), label: '사파리에서 열기', text: '사파리에서 열면 폰 연락처에서 골라 채울 수 있어요.' }
         : null;
@@ -109,7 +113,15 @@ export async function addView(page, { home, up, cameFrom, data }) {
       let got;
       try {
         got = await pickContacts();
-      } catch {
+      } catch (e) {
+        if (e?.code === 'pick_lost') {
+          // 고른 분이 넘어오지 않는 크롬이다. 다시 눌러도 같으니 고르기를 치우고 직접 적는 칸만 남긴다.
+          lost = true;
+          stuck(LOST_TEXT);
+          pickSection.replaceChildren(pickNote);
+          addBtn.className = 'btn block';
+          return;
+        }
         // 연락처 화면이 열리지 않는 브라우저였다
         stuck(errorText({ code: 'picker_failed' }));
         name.focus();
@@ -148,7 +160,7 @@ export async function addView(page, { home, up, cameFrom, data }) {
   }, icon('contacts'), '폰 연락처에서 고르기');
 
   // ── 직접 적기(아이폰 자동 완성, 붙여 넣기) ──
-  const name = h('input', { class: 'input', id: 'add-name', name: 'name', autocomplete: 'name', maxlength: 30, autofocus: !canPick && !outside });
+  const name = h('input', { class: 'input', id: 'add-name', name: 'name', autocomplete: 'name', maxlength: 30, autofocus: !canPick && !outside && !lost });
   const phone = phoneInput({ id: 'add-phone', name: 'tel', autocomplete: 'tel' });
   // 카톡으로 받은 "홍길동 010-1234-5678" 을 이름 칸에 붙여 넣으면 둘로 나눈다
   name.addEventListener('paste', (e) => {
@@ -215,6 +227,7 @@ export async function addView(page, { home, up, cameFrom, data }) {
   hasContactAutofill() && !canPick
     ? h('p', { class: 'hint-box' }, '아이폰은 이름 칸을 누르고 키보드 위의 ', h('b', null, '연락처 자동 완성'), '을 누른 다음 ', h('b', null, '다른 연락처'), '에서 고르면 이름과 번호가 채워져요.')
     : null,
+  lost ? h('p', { class: 'hint-box' }, LOST_TEXT) : null,
   field('이름', name),
   field('전화번호', phone),
   tagSlot,

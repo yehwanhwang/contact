@@ -176,4 +176,35 @@ describe('기기 판별', () => {
     as(UA.chrome, { select: async () => undefined });
     assert.deepEqual(await d.pickContacts(), []);
   });
+  it('고르는 동안 페이지가 가려진 채로 빈 답이 오면(크롬이 고르기를 취소했다) 이 폰에 적어 두고 알린다. 크롬이 새 판이 되면 다시 고르기를 낸다', async () => {
+    const d = await import('../../web/js/device.js');
+    const chrome = (v) => `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v}.0.0.0 Mobile Safari/537.36`;
+    const kept = {};
+    const before = { localStorage: globalThis.localStorage, document: globalThis.document };
+    globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); }, removeItem: (k) => { delete kept[k]; } };
+    try {
+      // 사람이 닫았다: 페이지가 보이는 동안 빈 답이 온다
+      globalThis.document = { hidden: false };
+      globalThis.navigator = { userAgent: chrome(153), contacts: { select: async () => [] } };
+      assert.deepEqual(await d.pickContacts(), []);
+      assert.equal(d.pickLost(), false);
+      // 폰의 연락처 앱이 페이지를 덮자마자 빈 답이 왔다(가려졌다는 소식이 조금 늦게 와도 알아본다)
+      globalThis.navigator.contacts.select = async () => {
+        setTimeout(() => { globalThis.document.hidden = true; }, 50);
+        return [];
+      };
+      await assert.rejects(d.pickContacts(), { code: 'pick_lost' });
+      assert.equal(d.pickLost(), true);
+      assert.deepEqual(Object.values(kept), ['153'], '크롬의 판 번호만 적는다');
+      // 가려진 동안에도 고른 사람이 오면(고쳐진 크롬) 그대로 받는다
+      globalThis.navigator.contacts.select = async () => [{ name: ['김순덕'], tel: ['010-1234-5678'] }];
+      assert.deepEqual(await d.pickContacts(), [{ name: '김순덕', phones: ['01012345678'] }]);
+      // 크롬이 새 판이 되면 다시 해 본다
+      globalThis.navigator = { userAgent: chrome(154), contacts: { select: async () => [] } };
+      assert.equal(d.pickLost(), false);
+    } finally {
+      globalThis.localStorage = before.localStorage;
+      globalThis.document = before.document;
+    }
+  });
 });

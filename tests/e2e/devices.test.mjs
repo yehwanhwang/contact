@@ -139,6 +139,50 @@ test('아무도 넘어오지 않으면(완료를 안 눌렀다, 번호가 없다
   assert.equal(await p.page.evaluate(() => document.activeElement.id), 'add-name');
 });
 
+test('고른 분이 넘어오지 않는 크롬(폰의 연락처 앱이 뜨자마자 빈 답이 온다): 고르기를 치우고 직접 적게 하고, 다음에 와도 그대로다', async () => {
+  const p = await phone(uniq('lost'), { userAgent: UA.androidChrome, contacts: [] });
+  await signUp(p, '삼성폰');
+  await myAdd(p);
+  // 폰의 연락처 앱이 페이지를 덮는다 → 크롬이 고르기를 취소해 빈 답을 준다 → 사람은 한참 뒤에 돌아온다
+  await p.page.evaluate(() => {
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    const flip = (to) => { hidden = to; document.dispatchEvent(new Event('visibilitychange')); };
+    navigator.contacts.select = async () => {
+      flip(true);
+      setTimeout(() => flip(false), 1200);
+      return [];
+    };
+  });
+  const lostText = '이 폰의 크롬에서는 폰 연락처에서 고른 분이 넘어오지 않아요. 이름과 전화번호를 직접 적어 주세요.';
+  await p.page.getByRole('button', { name: '폰 연락처에서 고르기' }).click();
+  await p.page.locator('.pick-note').getByText(lostText).waitFor();
+  // 다시 눌러도 같으니 고르기와 그 안내를 치운다. 직접 적는 칸이 펼쳐져 있고 '넣기'가 노란 버튼이다
+  assert.equal(await p.page.getByRole('button', { name: '폰 연락처에서 고르기' }).count(), 0);
+  assert.equal(await p.page.getByText("오른쪽 위 '완료'").count(), 0);
+  assert.equal(await p.page.getByRole('link', { name: '크롬에서 열기' }).count(), 0);
+  assert.equal(await p.page.getByRole('button', { name: '넣기', exact: true }).getAttribute('class'), 'btn block');
+  assert.equal(await p.page.locator('.toast').count(), 0);
+  await p.page.waitForTimeout(1300);
+  await addOne(p, '김순덕', '010-1234-5678');
+
+  // 다음에 와도 고르기를 내지 않는다(이 폰에 적어 뒀다). 이미 크롬이니 크롬에서 열라는 안내도 없다
+  await p.page.reload();
+  await heading(p, '연락처 넣기').waitFor();
+  await p.page.locator('.hint-box').getByText(lostText).waitFor();
+  assert.equal(await p.page.getByRole('button', { name: '폰 연락처에서 고르기' }).count(), 0);
+  assert.equal(await p.page.getByRole('link', { name: '크롬에서 열기' }).count(), 0);
+  await p.page.getByLabel('전화번호').waitFor();
+  assert.notEqual(await p.page.evaluate(() => document.activeElement.id), 'add-name', '안내를 읽어야 하니 키보드는 올리지 않는다');
+  await addOne(p, '박영희', '010-2222-3333');
+
+  // 크롬이 새 판으로 바뀌면 다시 고르기를 낸다(고쳐졌을 수 있다)
+  await p.page.evaluate(() => localStorage.setItem('famsos.pick.lost', '1'));
+  await p.page.reload();
+  await heading(p, '연락처 넣기').waitFor();
+  await p.page.getByRole('button', { name: '폰 연락처에서 고르기' }).waitFor();
+});
+
 test('적는 화면은 다른 앱에 오래 있다 돌아와도 다시 그리지 않는다(적던 이름과 번호가 남는다). 목록 화면은 다시 읽는다', async () => {
   const p = await phone(uniq('resume'), { userAgent: UA.iphoneSafari });
   await signUp(p, '돌아온사람');

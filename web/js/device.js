@@ -55,14 +55,53 @@ export function waysOut(url = location.href) {
 
 const mobileFirst = (a, b) => Number(!a.startsWith('01')) - Number(!b.startsWith('01'));
 
+const chromeMajor = () => /Chrome\/(\d+)/.exec(ua())?.[1] || '';
+const LOST_KEY = 'famsos.pick.lost';
+
+/**
+ * 이 폰의 지금 크롬에서는 고른 사람이 넘어오지 않는다고 적어 둔 적이 있는가(아래 pickContacts 가 적는다).
+ * 크롬의 판 번호와 함께 적어 두어서, 크롬이 새 판으로 바뀌면 다시 고르기를 낸다(고쳐졌을 수 있다).
+ */
+export const pickLost = () => {
+  try {
+    const at = localStorage.getItem(LOST_KEY);
+    return !!at && at === chromeMajor();
+  } catch {
+    return false;
+  }
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /**
  * 폰 연락처에서 여러 명을 고른다. 고른 사람의 이름과 번호만 넘어온다.
+ *
+ * 크롬 149부터, 폰에 새 연락처 고르기(안드로이드의 시스템 연락처 화면)가 있으면 크롬은 제 화면 대신 폰의 연락처 앱을 띄우고,
+ * 돌아오면 '연락처 공유' 화면에서 '완료'를 한 번 더 받는다. 그런데 크롬 156까지는 이 페이지가 가려지면 고르기를 취소한다
+ * (ContactsPicker.java 의 onVisibilityChanged). 삼성 폰처럼 연락처 앱이 화면을 다 덮는 폰에서는 연락처 앱이 뜨는 순간
+ * 빈 답이 오고, 그 뒤에 '연락처 공유'에서 누른 '완료'는 버려진다. 고른 사람을 받을 길이 없다.
+ * 이것은 빈 답이 온 때로 알아본다: 사람이 닫아서 온 빈 답은 이 페이지가 보일 때 오고, 이 경우는 가려진 동안에 온다.
+ * 알아보면 이 폰에 적어 두고(pickLost) code 가 'pick_lost' 인 오류를 던진다.
+ *
  * @returns [{ name, phones: ['01012345678', …] }]  고른 사람 모두. 쓸 수 있는 번호가 없으면 phones 가 비어 있다. 휴대전화 번호가 앞에 온다.
  */
 export async function pickContacts() {
   const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
-  return (Array.isArray(picked) ? picked : []).map((c) => ({
+  const list = (Array.isArray(picked) ? picked : []).map((c) => ({
     name: String(c?.name?.[0] ?? '').trim().slice(0, 30),
     phones: [...new Set((c?.tel || []).map(normalizePhone).filter(Boolean))].sort(mobileFirst),
   }));
+  if (!list.length && typeof document !== 'undefined') {
+    // 빈 답과 '가려졌다'는 소식은 거의 같이 온다. 어느 쪽이 먼저일지 몰라 잠깐 기다렸다 본다.
+    if (!document.hidden) await sleep(300);
+    if (document.hidden) {
+      try {
+        localStorage.setItem(LOST_KEY, chromeMajor());
+      } catch {
+        /* 적어 둘 곳이 없으면 다음에도 고르기가 나온다 */
+      }
+      throw Object.assign(new Error('pick_lost'), { code: 'pick_lost' });
+    }
+  }
+  return list;
 }

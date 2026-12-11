@@ -1,6 +1,6 @@
 {
   "name": "family-sos",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "private": true,
   "type": "module",
   "description": "비상연락망 — 카톡 링크로 여는 웹페이지(GitHub Pages) + 구글 시트와 Apps Script 서버. 연락이 안 될 때 가족이 전화할 사람을 적어 두고, 링크를 만든 사람이 받아 줘야 서로 본다",
