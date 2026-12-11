@@ -202,6 +202,16 @@ describe('기기 판별', () => {
       // 크롬이 새 판이 되면 다시 해 본다
       globalThis.navigator = { userAgent: chrome(154), contacts: { select: async () => [] } };
       assert.equal(d.pickLost(), false);
+      // 이 오류는 크롬 159에서 고쳐졌다: 그 앞의 판이면 크롬을 업데이트하라고 안내한다(플레이 스토어의 크롬 화면)
+      assert.equal(d.chromeIsOld(), true);
+      assert.equal(d.chromeUpdateHref(), 'intent://details?id=com.android.chrome#Intent;scheme=market;package=com.android.vending;end');
+      // 안드로이드 17 이상의 크롬 149~158 은 해 보지 않아도 안다. 안드로이드의 판을 못 물으면 모르는 것으로 둔다
+      const on = (v, os) => { globalThis.navigator = { userAgent: chrome(v), userAgentData: os && { getHighEntropyValues: async () => ({ platformVersion: `${os}.0.0` }) } }; };
+      for (const [v, os, known] of [[153, 17, true], [158, 18, true], [149, 17, true], [148, 17, false], [153, 16, false], [153, null, false], [159, 17, false]]) {
+        on(v, os);
+        assert.equal(await d.pickKnownLost(), known, `크롬 ${v}, 안드로이드 ${os}`);
+      }
+      assert.equal(d.chromeIsOld(), false, '159');
     } finally {
       globalThis.localStorage = before.localStorage;
       globalThis.document = before.document;

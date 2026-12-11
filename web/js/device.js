@@ -71,14 +71,38 @@ export const pickLost = () => {
   }
 };
 
+/** 고른 사람이 넘어오지 않는 오류(아래 pickContacts)가 고쳐진 크롬의 판. 2026-12-08 부터 플레이 스토어에 나왔다. */
+const PICK_FIXED = 159;
+
+/** 지금 크롬이 그 오류가 고쳐지기 전의 판인가. 그렇다면 직접 적으라고 하지 않고 크롬을 업데이트하라고 안내한다. */
+export const chromeIsOld = () => Number(chromeMajor()) < PICK_FIXED;
+
+/** 플레이 스토어의 크롬 화면을 연다(업데이트 버튼이 거기에 있다). 플레이 스토어 앱을 짚어서 열어 바깥 웹 주소를 두지 않는다. */
+export const chromeUpdateHref = () => 'intent://details?id=com.android.chrome#Intent;scheme=market;package=com.android.vending;end';
+
+/**
+ * 해 보지 않아도 고른 사람이 넘어오지 않을 폰인가: 안드로이드 17 이상(새 시스템 연락처 고르기가 있다)에 크롬 149~158.
+ * 한 번 헛걸음하기 전에 크롬을 업데이트하라고 안내하려고 본다. 안드로이드의 판은 userAgent 에 없어서 따로 묻는다(못 물으면 false).
+ */
+export async function pickKnownLost() {
+  const major = Number(chromeMajor());
+  if (!isAndroid() || !(major >= 149 && major < PICK_FIXED)) return false;
+  try {
+    const got = await navigator.userAgentData?.getHighEntropyValues?.(['platformVersion']);
+    return parseInt(got?.platformVersion, 10) >= 17;
+  } catch {
+    return false;
+  }
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * 폰 연락처에서 여러 명을 고른다. 고른 사람의 이름과 번호만 넘어온다.
  *
  * 크롬 149부터, 폰에 새 연락처 고르기(안드로이드의 시스템 연락처 화면)가 있으면 크롬은 제 화면 대신 폰의 연락처 앱을 띄우고,
- * 돌아오면 '연락처 공유' 화면에서 '완료'를 한 번 더 받는다. 그런데 크롬 156까지는 이 페이지가 가려지면 고르기를 취소한다
- * (ContactsPicker.java 의 onVisibilityChanged). 삼성 폰처럼 연락처 앱이 화면을 다 덮는 폰에서는 연락처 앱이 뜨는 순간
+ * 돌아오면 '연락처 공유' 화면에서 '완료'를 한 번 더 받는다. 그런데 크롬 158까지는 이 페이지가 가려지면 고르기를 취소한다
+ * (ContactsPicker.java 의 onVisibilityChanged. 159에서 고쳐졌다: shouldCancelOnVisibilityChange). 삼성 폰처럼 연락처 앱이 화면을 다 덮는 폰에서는 연락처 앱이 뜨는 순간
  * 빈 답이 오고, 그 뒤에 '연락처 공유'에서 누른 '완료'는 버려진다. 고른 사람을 받을 길이 없다.
  * 이것은 빈 답이 온 때로 알아본다: 사람이 닫아서 온 빈 답은 이 페이지가 보일 때 오고, 이 경우는 가려진 동안에 온다.
  * 알아보면 이 폰에 적어 두고(pickLost) code 가 'pick_lost' 인 오류를 던진다.
