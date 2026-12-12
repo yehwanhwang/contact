@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -103,8 +105,18 @@ val InterTight = FontFamily(
 
 /** 글자. 크기는 sp 라 폰 글자 크기만큼 커진다. 줄 높이는 em 이라 글자와 함께 커진다 */
 object T {
+    /**
+     * 한글은 낱말(띄어쓰기) 단위로 줄을 바꾼다: '누르세/요', '들어오려고/해' 처럼 한 낱말이 쪼개지지 않게.
+     * 안드로이드 13(API 33) 이상에서 된다. 그 아래에서는 예전처럼 글자 단위로 바뀐다.
+     */
+    private val koreanLines = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Normal, LineBreak.WordBreak.Phrase)
+    private val korean = LocaleList("ko-KR")
+
     fun sans(size: TextUnit, weight: FontWeight = FontWeight.Normal, spacing: TextUnit = 0.sp, lineHeight: TextUnit = 1.4.em) =
-        TextStyle(fontFamily = Pretendard, fontSize = size, fontWeight = weight, letterSpacing = spacing, lineHeight = lineHeight)
+        TextStyle(
+            fontFamily = Pretendard, fontSize = size, fontWeight = weight, letterSpacing = spacing, lineHeight = lineHeight,
+            lineBreak = koreanLines, localeList = korean,
+        )
 
     /** 숫자 자리가 흔들리지 않게 tabular-nums */
     fun num(size: TextUnit, weight: FontWeight = FontWeight.SemiBold, spacing: TextUnit = 0.sp) =
