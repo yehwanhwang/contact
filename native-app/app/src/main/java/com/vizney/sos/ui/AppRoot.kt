@@ -30,7 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import com.kakao.sdk.common.model.ClientError
 import com.kakao.sdk.common.model.ClientErrorCause
 import com.kakao.sdk.user.UserApiClient
 import com.vizney.sos.BuildConfig
+import com.vizney.sos.R
 import com.vizney.sos.data.ApiError
 import com.vizney.sos.data.Auth
 import com.vizney.sos.data.AuthState
@@ -106,7 +109,10 @@ private fun LoginScreen(say: (String) -> Unit) {
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(28.dp),
     ) {
         Spacer(Modifier.height(96.dp))
-        Icon(Ic.signal, contentDescription = null, tint = p.ink, modifier = Modifier.size(56.dp))
+        // 앱 아이콘과 같은 모양(먹색 판 위 흰 SOS). 어두운 화면에서는 판이 밝아진다
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(p.ink), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, tint = p.onInk, modifier = Modifier.size(64.dp))
+        }
         Spacer(Modifier.height(20.dp))
         Text("비상연락망", style = T.title, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(10.dp))

@@ -1,6 +1,6 @@
 # 비상연락망 안드로이드 앱 (native-app/)
 
-Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, token }`)을 쓴다. 패키지 `com.vizney.sos`, 앱 이름 '비상연락망', 아이콘 B안 '닿는 신호'.
+Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, token }`)을 쓴다. 패키지 `com.vizney.sos`, 앱 이름 '비상연락망', 아이콘 E안 'SOS'(먹색 바탕에 흰 글자, `res/drawable/ic_launcher_*.xml`).
 판(AGP, Kotlin, Compose BOM)과 테마·컴포넌트는 부부 캘린더 `native-app/`(yehwanhwang/calendar, native-app 브랜치)에 맞춘다.
 
 ## 지금 들어 있는 것 (뼈대)
