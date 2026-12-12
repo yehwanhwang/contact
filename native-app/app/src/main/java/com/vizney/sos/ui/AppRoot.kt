@@ -154,6 +154,12 @@ private fun HomePlaceholder(name: String?) {
     val scope = rememberCoroutineScope()
     // 디자인 보기: 화면을 옮기기 전(작업 6)까지 미리 보기 앱에서 부품을 폰으로 확인하는 자리
     var gallery by remember { mutableStateOf(false) }
+    var pickTrial by remember { mutableStateOf(false) }
+    if (pickTrial) {
+        BackHandler { pickTrial = false }
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { PickTrial(onBack = { pickTrial = false }) }
+        return
+    }
     if (gallery) {
         BackHandler { gallery = false }
         Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { DesignGallery(onBack = { gallery = false }) }
@@ -168,6 +174,8 @@ private fun HomePlaceholder(name: String?) {
             Text("화면은 지금 만들고 있어요. 지금은 웹 비상연락망을 써 주세요.", style = T.body, color = p.muted)
         }
         BigButton("디자인 보기", Modifier.fillMaxWidth().padding(horizontal = 24.dp), kind = ButtonKind.Secondary) { gallery = true }
+        Spacer(Modifier.height(12.dp))
+        BigButton("연락처 고르기 시험", Modifier.fillMaxWidth().padding(horizontal = 24.dp), kind = ButtonKind.Secondary) { pickTrial = true }
         Spacer(Modifier.height(12.dp))
         Pill("나가기", modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp)) {
             scope.launch { Auth.signOut() }
