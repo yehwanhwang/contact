@@ -43,7 +43,7 @@ object Auth {
         val name = prefs.getString("name", null)
         // 서버(1~3초)를 기다리지 않고 마지막 상태로 바로 연다
         _state.value = if (token == null) AuthState.LoggedOut else AuthState.LoggedIn(name)
-        if (token != null) scope.launch { try { refresh() } catch (_: Exception) {} }
+        if (token != null) scope.launch { try { refresh() } catch (e: Exception) { } }
     }
 
     /**
@@ -75,7 +75,7 @@ object Auth {
     suspend fun signOut() {
         val t = token
         drop()
-        if (t != null) try { Api.call("logout", token = t) } catch (_: Exception) {}
+        if (t != null) try { Api.call("logout", token = t) } catch (e: Exception) { }
     }
 
     private fun drop() {
