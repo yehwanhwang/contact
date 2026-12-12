@@ -83,7 +83,9 @@ fun NameMark(name: String, me: Boolean = false, size: Dp = Size.nameMark) {
     ) {
         val text = initials(name)
         val ratio = if (text.length > 1) 0.34f else 0.42f
-        Text(text, style = T.sans((size.value * ratio).sp, FontWeight.Bold, lineHeight = 1.em), color = if (me) p.onInk else p.ink, maxLines = 1)
+        // 칸은 dp 라 커지지 않으므로 글자도 폰 글자 크기를 따라 키우지 않는다(화면 읽기에서는 숨긴 장식이다)
+        val scale = LocalDensity.current.fontScale
+        Text(text, style = T.sans((size.value * ratio / scale).sp, FontWeight.Bold, lineHeight = 1.em), color = if (me) p.onInk else p.ink, maxLines = 1)
     }
 }
 

@@ -131,7 +131,7 @@ object T {
     val small = sans(14.sp)
     val sub = sans(15.sp)
     /** 전화번호(줄 안) */
-    val phone = num(16.sp)
+    val phone = num(16.sp, FontWeight.Medium)
     /** 전화번호 크게(한 사람 화면) */
     val phoneBig = num(28.sp, FontWeight.Bold, (-0.02).em)
 }
