@@ -54,8 +54,8 @@ object Auth {
         val d = try {
             Api.call("loginKakaoToken", buildJsonObject { put("accessToken", accessToken) }).jsonObject
         } catch (e: ApiError) {
-            // 서버가 아직 이 함수를 모르면 bad_request 가 온다(작업 5 '서버 앱 입구' 전)
-            throw if (e.code == "bad_request" || e.code == "login_failed") ApiError("app_login_server") else e
+            // 서버가 아직 이 함수를 모르면(새 Code.gs 를 올리기 전) bad_request:fn 이 온다
+            throw if (e.code == "bad_request") ApiError("app_login_server") else e
         }
         token = d["token"]!!.jsonPrimitive.content
         prefs.edit().putString("token", token).apply()

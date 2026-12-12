@@ -141,7 +141,10 @@ test('앱이 부르는 함수와 서버 함수가 같고, 로그인 없이 되�
   const called = new Set();
   // 바로 부르는 것(rpc), 뒤에서 보내는 것(later), 사본으로 읽는 것(read, sync)
   for (const f of walk('js')) for (const m of read(f).matchAll(/(?:rpc|later)\('([a-z_]+)'|(?:read|sync)\([^,()]+(?:\([^()]*\))?, '([a-z_]+)'/g)) called.add(m[1] || m[2]);
-  assert.deepEqual([...called].sort(), [...defined].sort());
+  // 앱(native-app)만 부르는 것: 알림 받을 기기 등록. 웹은 알림을 받지 않는다
+  const APP_ONLY = ['device_register'];
+  for (const fn of APP_ONLY) assert.ok(!called.has(fn), `웹은 ${fn} 을 부르지 않는다`);
+  assert.deepEqual([...called, ...APP_ONLY].sort(), [...defined].sort());
 
   const anon = [];
   for (const fn of defined) {
@@ -173,7 +176,7 @@ test('개인정보 처리방침이 앱이 실제로 두는 것과 지우는 길�
     assert.ok(html.includes(word), `privacy.html 에 '${word}'`);
   }
   // 앱이 저장하는 표가 바뀌면 처리방침도 다시 본다
-  assert.deepEqual(Object.keys(Core.SCHEMA), ['users', 'sessions', 'people', 'contacts', 'circles', 'members', 'invites', 'requests', 'events', 'holidays', 'meta']);
+  assert.deepEqual(Object.keys(Core.SCHEMA), ['users', 'sessions', 'people', 'contacts', 'circles', 'members', 'invites', 'requests', 'events', 'holidays', 'devices', 'meta']);
   assert.ok(read('js/views/manage.js').includes("'내 정보 모두 지우기'"), '설정의 지우기 버튼 이름과 같아야 한다');
   const linked = walk('js').filter((f) => read(f).includes("'privacy.html'"));
   assert.ok(linked.includes('js/views/welcome.js') && linked.includes('js/views/manage.js'), `처리방침 링크: ${linked}`);

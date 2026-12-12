@@ -22,6 +22,7 @@ var FamsosCore = (function () {
     open_links: 10, // 한 사람이 열어 둔 링크
     knocks: 20, // 링크 하나에 받아 주기를 기다릴 수 있는 사람
     events: 30, // 목록 하나에 남겨 두는 본 기록
+    devices: 10, // 한 사람이 알림을 받는 기기
   };
   var MIN = 60000;
   var HOUR = 60 * MIN;
@@ -40,6 +41,8 @@ var FamsosCore = (function () {
     requests: ['id', 'invite_id', 'person_id', 'answer', 'answered_at', 'created_at'],
     events: ['id', 'person_id', 'actor_id', 'actor_name', 'created_at'],
     holidays: ['year', 'name', 'starts', 'ends'],
+    // 앱 알림을 받는 기기: FCM 등록 토큰, 그 기기의 로그인(sessions.token_hash). 로그아웃하면 함께 지운다
+    devices: ['fcm_token', 'user_id', 'session_hash', 'platform', 'created_at', 'updated_at'],
     meta: ['key', 'value'], // last_stamp: 마지막으로 찍은 시각(ms). 같은 1ms 안의 호출도 순서가 남게
   };
   // 빈 칸을 null 이 아니라 빈 글자로 읽는 칸, 숫자로 읽는 칸
@@ -83,6 +86,8 @@ var FamsosCore = (function () {
 
   var UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
   var TOKEN = /^[A-Za-z0-9_-]{43}$/;
+  var FCM_TOKEN = /^[A-Za-z0-9_:.-]{20,4096}$/;
+  var PLATFORMS = { android: true };
   var PHONE = /^(\+[0-9]{8,15}|0[0-9]{8,11}|1[5-9][0-9]{6})$/;
   // 제어 문자와 보이지 않는 폭·방향 문자
   var INVISIBLE = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -151,6 +156,10 @@ var FamsosCore = (function () {
    */
   function create(env) {
     function Call(db) {
+      // 새로 생긴 표(예: devices)가 옛 캐시나 아직 setup 하지 않은 시트에 없어도 돌게
+      Object.keys(SCHEMA).forEach(function (t) {
+        if (!db[t]) db[t] = [];
+      });
       this.db = db;
       this.now = env.now();
       var row = (db.meta || []).find(function (m) {
@@ -850,6 +859,43 @@ var FamsosCore = (function () {
       return { me: { id: me, name: meRow.name, phone: meRow.phone || null, prepared: !!meRow.prepared_at }, circles: circles, links: links };
     };
 
+    // ── 앱 알림을 받을 기기(FCM). 이름을 정하기 전에도 된다. 바뀐 것이 없으면 시트를 쓰지 않는다 ──
+    FN.device_register = function (p) {
+      if (!this.uid) fail('not_authenticated');
+      if (!isObj(p) || typeof p.fcm_token !== 'string' || !FCM_TOKEN.test(p.fcm_token)) fail('bad_request:fcm_token');
+      var platform = p.platform == null ? 'android' : p.platform;
+      if (typeof platform !== 'string' || !has(PLATFORMS, platform)) fail('bad_request:platform');
+      var uid = this.uid;
+      var session = this.sessionHash;
+      var d = this.db.devices.find(function (x) {
+        return x.fcm_token === p.fcm_token;
+      });
+      if (d && d.user_id === uid && d.session_hash === session && d.platform === platform) return { ok: true };
+      if (d) {
+        // 같은 폰에 다른 사람이 들어왔거나 다시 로그인했다: 이 기기의 알림은 지금 로그인한 사람에게
+        d.user_id = uid;
+        d.session_hash = session;
+        d.platform = platform;
+        d.updated_at = this.stamp();
+      } else {
+        var at = this.stamp();
+        this.db.devices.push({ fcm_token: p.fcm_token, user_id: uid, session_hash: session, platform: platform, created_at: at, updated_at: at });
+      }
+      // 한 사람에 기기 10대까지: 오래 손대지 않은 것부터 뺀다
+      var mine = this.db.devices.filter(function (x) {
+        return x.user_id === uid;
+      }).sort(function (a, b) {
+        return a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0;
+      });
+      if (mine.length > LIM.devices) {
+        var drop = mine.slice(LIM.devices);
+        this.db.devices = this.db.devices.filter(function (x) {
+          return drop.indexOf(x) < 0;
+        });
+      }
+      return { ok: true };
+    };
+
     // ── 탈퇴: 내 이름, 연락처, 연결, 링크, 기록, 로그인까지 지운다 ──
     FN.account_delete = function (p) {
       if (!this.uid) fail('not_authenticated');
@@ -892,6 +938,9 @@ var FamsosCore = (function () {
       this.db.sessions = this.db.sessions.filter(function (s) {
         return s.user_id !== uid;
       });
+      this.db.devices = this.db.devices.filter(function (d) {
+        return d.user_id !== uid;
+      });
       this.db.users = this.db.users.filter(function (u) {
         return u.id !== uid;
       });
@@ -927,6 +976,13 @@ var FamsosCore = (function () {
       db.sessions = db.sessions.filter(function (s) {
         return ms(s.expires_at) > call.now;
       });
+      var alive = {};
+      db.sessions.forEach(function (s) {
+        alive[s.token_hash] = true;
+      });
+      db.devices = db.devices.filter(function (d) {
+        return has(alive, d.session_hash);
+      });
       var token = env.token();
       var expires = iso(call.now + SESSION_DAYS * DAY);
       db.sessions.push({ token_hash: env.hash(token), user_id: id, created_at: call.stamp(), expires_at: expires });
@@ -939,6 +995,10 @@ var FamsosCore = (function () {
       var h = env.hash(token);
       db.sessions = db.sessions.filter(function (s) {
         return s.token_hash !== h;
+      });
+      // 로그아웃한 기기에는 알림을 보내지 않는다
+      db.devices = (db.devices || []).filter(function (d) {
+        return d.session_hash !== h;
       });
       return { ok: true };
     }
@@ -953,6 +1013,7 @@ var FamsosCore = (function () {
       var c = new Call(db);
       var s = c.session(req.token);
       c.uid = s ? s.user_id : null;
+      c.sessionHash = s ? s.token_hash : null;
       if (!c.uid && fn !== 'invite_peek') fail('not_authenticated');
       // 쓰는 동안 로그인을 늘린다(남은 기간이 335일보다 짧으면 다시 1년)
       if (s && ms(s.expires_at) - c.now < (SESSION_DAYS - 30) * DAY) s.expires_at = iso(c.now + SESSION_DAYS * DAY);

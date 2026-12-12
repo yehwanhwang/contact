@@ -25,6 +25,7 @@ var FamsosCore = (function () {
     open_links: 10, // 한 사람이 열어 둔 링크
     knocks: 20, // 링크 하나에 받아 주기를 기다릴 수 있는 사람
     events: 30, // 목록 하나에 남겨 두는 본 기록
+    devices: 10, // 한 사람이 알림을 받는 기기
   };
   var MIN = 60000;
   var HOUR = 60 * MIN;
@@ -43,6 +44,8 @@ var FamsosCore = (function () {
     requests: ['id', 'invite_id', 'person_id', 'answer', 'answered_at', 'created_at'],
     events: ['id', 'person_id', 'actor_id', 'actor_name', 'created_at'],
     holidays: ['year', 'name', 'starts', 'ends'],
+    // 앱 알림을 받는 기기: FCM 등록 토큰, 그 기기의 로그인(sessions.token_hash). 로그아웃하면 함께 지운다
+    devices: ['fcm_token', 'user_id', 'session_hash', 'platform', 'created_at', 'updated_at'],
     meta: ['key', 'value'], // last_stamp: 마지막으로 찍은 시각(ms). 같은 1ms 안의 호출도 순서가 남게
   };
   // 빈 칸을 null 이 아니라 빈 글자로 읽는 칸, 숫자로 읽는 칸
@@ -86,6 +89,8 @@ var FamsosCore = (function () {
 
   var UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
   var TOKEN = /^[A-Za-z0-9_-]{43}$/;
+  var FCM_TOKEN = /^[A-Za-z0-9_:.-]{20,4096}$/;
+  var PLATFORMS = { android: true };
   var PHONE = /^(\+[0-9]{8,15}|0[0-9]{8,11}|1[5-9][0-9]{6})$/;
   // 제어 문자와 보이지 않는 폭·방향 문자
   var INVISIBLE = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -154,6 +159,10 @@ var FamsosCore = (function () {
    */
   function create(env) {
     function Call(db) {
+      // 새로 생긴 표(예: devices)가 옛 캐시나 아직 setup 하지 않은 시트에 없어도 돌게
+      Object.keys(SCHEMA).forEach(function (t) {
+        if (!db[t]) db[t] = [];
+      });
       this.db = db;
       this.now = env.now();
       var row = (db.meta || []).find(function (m) {
@@ -853,6 +862,43 @@ var FamsosCore = (function () {
       return { me: { id: me, name: meRow.name, phone: meRow.phone || null, prepared: !!meRow.prepared_at }, circles: circles, links: links };
     };
 
+    // ── 앱 알림을 받을 기기(FCM). 이름을 정하기 전에도 된다. 바뀐 것이 없으면 시트를 쓰지 않는다 ──
+    FN.device_register = function (p) {
+      if (!this.uid) fail('not_authenticated');
+      if (!isObj(p) || typeof p.fcm_token !== 'string' || !FCM_TOKEN.test(p.fcm_token)) fail('bad_request:fcm_token');
+      var platform = p.platform == null ? 'android' : p.platform;
+      if (typeof platform !== 'string' || !has(PLATFORMS, platform)) fail('bad_request:platform');
+      var uid = this.uid;
+      var session = this.sessionHash;
+      var d = this.db.devices.find(function (x) {
+        return x.fcm_token === p.fcm_token;
+      });
+      if (d && d.user_id === uid && d.session_hash === session && d.platform === platform) return { ok: true };
+      if (d) {
+        // 같은 폰에 다른 사람이 들어왔거나 다시 로그인했다: 이 기기의 알림은 지금 로그인한 사람에게
+        d.user_id = uid;
+        d.session_hash = session;
+        d.platform = platform;
+        d.updated_at = this.stamp();
+      } else {
+        var at = this.stamp();
+        this.db.devices.push({ fcm_token: p.fcm_token, user_id: uid, session_hash: session, platform: platform, created_at: at, updated_at: at });
+      }
+      // 한 사람에 기기 10대까지: 오래 손대지 않은 것부터 뺀다
+      var mine = this.db.devices.filter(function (x) {
+        return x.user_id === uid;
+      }).sort(function (a, b) {
+        return a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0;
+      });
+      if (mine.length > LIM.devices) {
+        var drop = mine.slice(LIM.devices);
+        this.db.devices = this.db.devices.filter(function (x) {
+          return drop.indexOf(x) < 0;
+        });
+      }
+      return { ok: true };
+    };
+
     // ── 탈퇴: 내 이름, 연락처, 연결, 링크, 기록, 로그인까지 지운다 ──
     FN.account_delete = function (p) {
       if (!this.uid) fail('not_authenticated');
@@ -895,6 +941,9 @@ var FamsosCore = (function () {
       this.db.sessions = this.db.sessions.filter(function (s) {
         return s.user_id !== uid;
       });
+      this.db.devices = this.db.devices.filter(function (d) {
+        return d.user_id !== uid;
+      });
       this.db.users = this.db.users.filter(function (u) {
         return u.id !== uid;
       });
@@ -930,6 +979,13 @@ var FamsosCore = (function () {
       db.sessions = db.sessions.filter(function (s) {
         return ms(s.expires_at) > call.now;
       });
+      var alive = {};
+      db.sessions.forEach(function (s) {
+        alive[s.token_hash] = true;
+      });
+      db.devices = db.devices.filter(function (d) {
+        return has(alive, d.session_hash);
+      });
       var token = env.token();
       var expires = iso(call.now + SESSION_DAYS * DAY);
       db.sessions.push({ token_hash: env.hash(token), user_id: id, created_at: call.stamp(), expires_at: expires });
@@ -942,6 +998,10 @@ var FamsosCore = (function () {
       var h = env.hash(token);
       db.sessions = db.sessions.filter(function (s) {
         return s.token_hash !== h;
+      });
+      // 로그아웃한 기기에는 알림을 보내지 않는다
+      db.devices = (db.devices || []).filter(function (d) {
+        return d.session_hash !== h;
       });
       return { ok: true };
     }
@@ -956,6 +1016,7 @@ var FamsosCore = (function () {
       var c = new Call(db);
       var s = c.session(req.token);
       c.uid = s ? s.user_id : null;
+      c.sessionHash = s ? s.token_hash : null;
       if (!c.uid && fn !== 'invite_peek') fail('not_authenticated');
       // 쓰는 동안 로그인을 늘린다(남은 기간이 335일보다 짧으면 다시 1년)
       if (s && ms(s.expires_at) - c.now < (SESSION_DAYS - 30) * DAY) s.expires_at = iso(c.now + SESSION_DAYS * DAY);
@@ -1017,7 +1078,11 @@ var FamsosStore = (function () {
 
   function readTable(ss, name) {
     var sh = ss.getSheetByName(name);
-    if (!sh) throw new Error("'" + name + "' 탭이 없어요. 메뉴의 '처음 설정'(setup)을 먼저 실행해 주세요.");
+    if (!sh) {
+      // 새 판에서 생긴 탭(예: devices)을 setup 전에 읽으면 빈 표로 본다. 처음 쓸 때 save 가 탭을 만든다
+      if (name !== 'users') return { rows: [], lines: 0 };
+      throw new Error("'" + name + "' 탭이 없어요. 메뉴의 '처음 설정'(setup)을 먼저 실행해 주세요.");
+    }
     var values = sh.getDataRange().getValues();
     var header = (values[0] || []).map(String);
     var cols = SCHEMA[name];
@@ -1088,6 +1153,11 @@ var FamsosStore = (function () {
     var data = names.map(function (name) {
       var values = matrix(name, db[name], loaded.lines[name]);
       var sh = loaded.ss.getSheetByName(name);
+      if (!sh) {
+        sh = loaded.ss.insertSheet(name);
+        sh.getRange(1, 1, sh.getMaxRows(), values[0].length).setNumberFormat('@');
+        sh.setFrozenRows(1);
+      }
       if (sh.getMaxRows() < values.length) sh.insertRowsAfter(sh.getMaxRows(), values.length - sh.getMaxRows());
       if (sh.getMaxColumns() < values[0].length) sh.insertColumnsAfter(sh.getMaxColumns(), values[0].length - sh.getMaxColumns());
       return { range: "'" + name + "'!A1", values: values };
@@ -1197,6 +1267,8 @@ var FamsosStore = (function () {
  *
  * 앱(GitHub Pages)이 POST 로 { fn, p, token } 을 보내면 { ok: true, data } 나 { ok: false, error } 를 돌려준다.
  *  - login : 카카오가 돌려준 code 를 카카오에 확인하고 로그인 토큰을 준다(카카오 키와 시크릿은 스크립트 속성에만)
+ *  - loginKakaoToken: 안드로이드 앱이 카카오 SDK 로 받은 액세스 토큰을 카카오에 확인하고 로그인 토큰을 준다.
+ *            웹과 같은 카카오 앱의 토큰만 받는다(KAKAO_APP_ID). 회원번호가 같아 웹 계정이 그대로 앱에서 열린다
  *  - logout: 이 기기의 로그인만 끝낸다
  *  - 그 밖 : server/core.js 의 함수
  * 바꾸는 요청은 잠근 채로 시트에서 새로 읽어 처리하고, 바뀐 탭만 쓴다. 읽기만 하는 요청은 잠그지 않는다.
@@ -1206,6 +1278,7 @@ var FamsosStore = (function () {
  *   KAKAO_CLIENT_SECRET  카카오 로그인 클라이언트 시크릿(켜 두었다면)
  *   SITE_URL             웹페이지 주소(예: https://아이디.github.io/sos/). 카카오에 등록한 리다이렉트 URI와 같아야 한다
  *   SHEET_ID             이 시트의 id(처음 설정을 실행하면 저절로 들어간다)
+ *   KAKAO_APP_ID         카카오 앱 ID(숫자). 앱 로그인 토큰이 이 앱의 것인지 본다. 비어 있으면 웹으로 한 번 로그인할 때 저절로 들어간다
  */
 
 var FAMSOS_ENV = {
@@ -1302,7 +1375,25 @@ function famsosKakaoUser_(p) {
   if (res.getResponseCode() !== 200) famsosKakaoFail_('토큰 받기', res);
   var access = JSON.parse(res.getContentText()).access_token;
   if (!access) famsosFail_('login_failed');
+  // 웹 로그인의 토큰은 우리 REST 키와 시크릿으로 받은 것이라 이 카카오 앱의 것이 틀림없다. 앱 ID 를 아직 모르면 여기서 적어 둔다
+  if (!props.getProperty('KAKAO_APP_ID')) {
+    var info = famsosKakaoTokenInfo_(access);
+    if (info && info.app_id) props.setProperty('KAKAO_APP_ID', String(info.app_id));
+  }
+  return famsosKakaoMe_(access);
+}
 
+/** 카카오 액세스 토큰이 어느 앱의 누구 것인지: { id, app_id, expires_in }. 거절되면 null */
+function famsosKakaoTokenInfo_(access) {
+  var res = UrlFetchApp.fetch('https://kapi.kakao.com/v1/user/access_token_info', {
+    method: 'get', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) return { fail: res };
+  return JSON.parse(res.getContentText());
+}
+
+/** 카카오 액세스 토큰으로 회원번호와 닉네임만 꺼낸다 */
+function famsosKakaoMe_(access) {
   var me = UrlFetchApp.fetch('https://kapi.kakao.com/v2/user/me', {
     method: 'get', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
   });
@@ -1313,6 +1404,30 @@ function famsosKakaoUser_(p) {
   return { id: user.id, nickname: nickname };
 }
 
+/**
+ * 앱(카카오 SDK)이 준 액세스 토큰으로 누구인지 확인한다.
+ * 다른 카카오 앱이 받은 토큰을 넘겨 남으로 들어오지 못하게, 토큰의 앱 ID 가 KAKAO_APP_ID 와 같아야 한다.
+ * 카카오 토큰은 확인에만 쓰고 어디에도 남기지 않는다.
+ */
+function famsosKakaoAppUser_(p) {
+  var appId = famsosProps_().getProperty('KAKAO_APP_ID');
+  if (!appId) {
+    console.warn('스크립트 속성 KAKAO_APP_ID 가 없어 앱 로그인을 받지 못했어요. 웹으로 한 번 로그인하면 저절로 들어가요');
+    famsosFail_('not_configured');
+  }
+  var access = p && p.accessToken;
+  if (typeof access !== 'string' || !/^[A-Za-z0-9_.~+\/=-]{20,2048}$/.test(access)) famsosFail_('login_failed');
+  var info = famsosKakaoTokenInfo_(access);
+  if (info.fail) famsosKakaoFail_('토큰 확인', info.fail);
+  if (String(info.app_id) !== String(appId)) {
+    console.warn('다른 카카오 앱(' + String(info.app_id).slice(0, 20) + ')의 토큰이라 받지 않았어요');
+    famsosFail_('login_failed');
+  }
+  var user = famsosKakaoMe_(access);
+  if (String(user.id) !== String(info.id)) famsosFail_('login_failed');
+  return user;
+}
+
 function famsosHandle_(req) {
   var fn = req && req.fn;
   if (fn === 'ping') return { ok: true };
@@ -1320,6 +1435,12 @@ function famsosHandle_(req) {
     var kakao = famsosKakaoUser_(req.p); // 잠그기 전에(카카오를 다녀오는 동안 다른 요청을 막지 않게)
     return famsosWrite_(function (db) {
       return FAMSOS.login(db, kakao);
+    });
+  }
+  if (fn === 'loginKakaoToken') {
+    var appUser = famsosKakaoAppUser_(req.p); // 잠그기 전에
+    return famsosWrite_(function (db) {
+      return FAMSOS.login(db, appUser);
     });
   }
   if (fn === 'logout') {
@@ -1392,7 +1513,7 @@ function checkSetup() {
   var counts = Object.keys(loaded.db).map(function (name) {
     return name + ' ' + loaded.db[name].length;
   }).join(', ');
-  var props = ['KAKAO_REST_KEY', 'KAKAO_CLIENT_SECRET', 'SITE_URL', 'SHEET_ID'].map(function (k) {
+  var props = ['KAKAO_REST_KEY', 'KAKAO_CLIENT_SECRET', 'SITE_URL', 'SHEET_ID', 'KAKAO_APP_ID'].map(function (k) {
     return k + (famsosProps_().getProperty(k) ? ' ✓' : ' 없음');
   }).join(', ');
   var msg = '줄 수: ' + counts + ' / 속성: ' + props;

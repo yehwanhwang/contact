@@ -2,6 +2,8 @@
  *
  * 앱(GitHub Pages)이 POST 로 { fn, p, token } 을 보내면 { ok: true, data } 나 { ok: false, error } 를 돌려준다.
  *  - login : 카카오가 돌려준 code 를 카카오에 확인하고 로그인 토큰을 준다(카카오 키와 시크릿은 스크립트 속성에만)
+ *  - loginKakaoToken: 안드로이드 앱이 카카오 SDK 로 받은 액세스 토큰을 카카오에 확인하고 로그인 토큰을 준다.
+ *            웹과 같은 카카오 앱의 토큰만 받는다(KAKAO_APP_ID). 회원번호가 같아 웹 계정이 그대로 앱에서 열린다
  *  - logout: 이 기기의 로그인만 끝낸다
  *  - 그 밖 : server/core.js 의 함수
  * 바꾸는 요청은 잠근 채로 시트에서 새로 읽어 처리하고, 바뀐 탭만 쓴다. 읽기만 하는 요청은 잠그지 않는다.
@@ -11,6 +13,7 @@
  *   KAKAO_CLIENT_SECRET  카카오 로그인 클라이언트 시크릿(켜 두었다면)
  *   SITE_URL             웹페이지 주소(예: https://아이디.github.io/sos/). 카카오에 등록한 리다이렉트 URI와 같아야 한다
  *   SHEET_ID             이 시트의 id(처음 설정을 실행하면 저절로 들어간다)
+ *   KAKAO_APP_ID         카카오 앱 ID(숫자). 앱 로그인 토큰이 이 앱의 것인지 본다. 비어 있으면 웹으로 한 번 로그인할 때 저절로 들어간다
  */
 
 var FAMSOS_ENV = {
@@ -107,7 +110,25 @@ function famsosKakaoUser_(p) {
   if (res.getResponseCode() !== 200) famsosKakaoFail_('토큰 받기', res);
   var access = JSON.parse(res.getContentText()).access_token;
   if (!access) famsosFail_('login_failed');
+  // 웹 로그인의 토큰은 우리 REST 키와 시크릿으로 받은 것이라 이 카카오 앱의 것이 틀림없다. 앱 ID 를 아직 모르면 여기서 적어 둔다
+  if (!props.getProperty('KAKAO_APP_ID')) {
+    var info = famsosKakaoTokenInfo_(access);
+    if (info && info.app_id) props.setProperty('KAKAO_APP_ID', String(info.app_id));
+  }
+  return famsosKakaoMe_(access);
+}
 
+/** 카카오 액세스 토큰이 어느 앱의 누구 것인지: { id, app_id, expires_in }. 거절되면 null */
+function famsosKakaoTokenInfo_(access) {
+  var res = UrlFetchApp.fetch('https://kapi.kakao.com/v1/user/access_token_info', {
+    method: 'get', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) return { fail: res };
+  return JSON.parse(res.getContentText());
+}
+
+/** 카카오 액세스 토큰으로 회원번호와 닉네임만 꺼낸다 */
+function famsosKakaoMe_(access) {
   var me = UrlFetchApp.fetch('https://kapi.kakao.com/v2/user/me', {
     method: 'get', headers: { Authorization: 'Bearer ' + access }, muteHttpExceptions: true,
   });
@@ -118,6 +139,30 @@ function famsosKakaoUser_(p) {
   return { id: user.id, nickname: nickname };
 }
 
+/**
+ * 앱(카카오 SDK)이 준 액세스 토큰으로 누구인지 확인한다.
+ * 다른 카카오 앱이 받은 토큰을 넘겨 남으로 들어오지 못하게, 토큰의 앱 ID 가 KAKAO_APP_ID 와 같아야 한다.
+ * 카카오 토큰은 확인에만 쓰고 어디에도 남기지 않는다.
+ */
+function famsosKakaoAppUser_(p) {
+  var appId = famsosProps_().getProperty('KAKAO_APP_ID');
+  if (!appId) {
+    console.warn('스크립트 속성 KAKAO_APP_ID 가 없어 앱 로그인을 받지 못했어요. 웹으로 한 번 로그인하면 저절로 들어가요');
+    famsosFail_('not_configured');
+  }
+  var access = p && p.accessToken;
+  if (typeof access !== 'string' || !/^[A-Za-z0-9_.~+\/=-]{20,2048}$/.test(access)) famsosFail_('login_failed');
+  var info = famsosKakaoTokenInfo_(access);
+  if (info.fail) famsosKakaoFail_('토큰 확인', info.fail);
+  if (String(info.app_id) !== String(appId)) {
+    console.warn('다른 카카오 앱(' + String(info.app_id).slice(0, 20) + ')의 토큰이라 받지 않았어요');
+    famsosFail_('login_failed');
+  }
+  var user = famsosKakaoMe_(access);
+  if (String(user.id) !== String(info.id)) famsosFail_('login_failed');
+  return user;
+}
+
 function famsosHandle_(req) {
   var fn = req && req.fn;
   if (fn === 'ping') return { ok: true };
@@ -125,6 +170,12 @@ function famsosHandle_(req) {
     var kakao = famsosKakaoUser_(req.p); // 잠그기 전에(카카오를 다녀오는 동안 다른 요청을 막지 않게)
     return famsosWrite_(function (db) {
       return FAMSOS.login(db, kakao);
+    });
+  }
+  if (fn === 'loginKakaoToken') {
+    var appUser = famsosKakaoAppUser_(req.p); // 잠그기 전에
+    return famsosWrite_(function (db) {
+      return FAMSOS.login(db, appUser);
     });
   }
   if (fn === 'logout') {
@@ -197,7 +248,7 @@ function checkSetup() {
   var counts = Object.keys(loaded.db).map(function (name) {
     return name + ' ' + loaded.db[name].length;
   }).join(', ');
-  var props = ['KAKAO_REST_KEY', 'KAKAO_CLIENT_SECRET', 'SITE_URL', 'SHEET_ID'].map(function (k) {
+  var props = ['KAKAO_REST_KEY', 'KAKAO_CLIENT_SECRET', 'SITE_URL', 'SHEET_ID', 'KAKAO_APP_ID'].map(function (k) {
     return k + (famsosProps_().getProperty(k) ? ' ✓' : ' 없음');
   }).join(', ');
   var msg = '줄 수: ' + counts + ' / 속성: ' + props;

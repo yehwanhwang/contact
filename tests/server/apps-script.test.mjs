@@ -22,8 +22,14 @@ function kakao() {
       codes.delete(p.code); // 카카오의 code 는 한 번만 쓴다
       return { code: 200, body: { access_token: `at-${user.id}`, token_type: 'bearer' } };
     }
+    // at-<회원번호>: 이 카카오 앱(1111)의 토큰, ot-<회원번호>: 다른 카카오 앱(2222)의 토큰(같은 사람)
+    if (url === 'https://kapi.kakao.com/v1/user/access_token_info') {
+      const m = /^Bearer (at|ot)-(\d+)(?:-k+)?$/.exec(opts.headers?.Authorization || '');
+      if (opts.method !== 'get' || !m) return { code: 401, body: { msg: 'this access token does not exist', code: -401 } };
+      return { code: 200, body: { id: Number(m[2]), expires_in: 7199, app_id: m[1] === 'at' ? 1111 : 2222 } };
+    }
     if (url === 'https://kapi.kakao.com/v2/user/me') {
-      const id = /^Bearer at-(\d+)$/.exec(opts.headers?.Authorization || '')?.[1];
+      const id = /^Bearer (?:at|ot)-(\d+)(?:-k+)?$/.exec(opts.headers?.Authorization || '')?.[1];
       if (!id) return { code: 401, body: {} };
       const user = [...users.values()].find((u) => String(u.id) === id);
       return { code: 200, body: { id: Number(id), kakao_account: { profile: { nickname: user.nickname } } } };
@@ -41,12 +47,17 @@ function kakao() {
       codes.set(code, users.get(nickname));
       return code;
     },
+    /** 앱의 카카오 SDK 가 받은 액세스 토큰(other: 다른 카카오 앱의 것) */
+    appToken(nickname, other = false) {
+      if (!users.has(nickname)) users.set(nickname, { id: 9000 + ++n, nickname });
+      return `${other ? 'ot' : 'at'}-${users.get(nickname).id}-${'k'.repeat(40)}`; // 실제 토큰처럼 길게
+    },
   };
 }
 
 function setup() {
   const k = kakao();
-  const gas = createGas({ props: { KAKAO_REST_KEY: 'rest-key', KAKAO_CLIENT_SECRET: 'secret', SITE_URL: SITE }, fetch: k.fetch });
+  const gas = createGas({ props: { KAKAO_REST_KEY: 'rest-key', KAKAO_CLIENT_SECRET: 'secret', SITE_URL: SITE, KAKAO_APP_ID: '1111' }, fetch: k.fetch });
   gas.run('setup');
   const ok = (body) => {
     const r = gas.post(body);
@@ -58,13 +69,14 @@ function setup() {
     assert.equal(r.ok, false, `${body.fn} 이 실패해야 한다`);
     return r.error;
   };
+  const appLogin = (nickname) => ok({ fn: 'loginKakaoToken', p: { accessToken: k.appToken(nickname) } }).token;
   const login = (nickname) => ok({ fn: 'login', p: { code: k.code(nickname), redirect_uri: SITE } }).token;
   const person = (name) => {
     const token = login(name);
     ok({ fn: 'account_create', p: { name }, token });
     return token;
   };
-  return { gas, k, ok, err, login, person };
+  return { gas, k, ok, err, login, appLogin, person };
 }
 
 test('붙여 넣을 Code.gs 는 server/ 의 원본과 같다(node server/build.mjs 로 다시 만든다)', () => {
@@ -264,4 +276,117 @@ test('가족 예시를 웹 앱 입구로 끝까지: 받아 준 사람끼리만 �
   // 캐시를 비우고 시트만으로 읽어도 같다
   gas.cache.evict();
   assert.deepEqual(ok({ fn: 'home', token: mom }).people.map((p) => p.name), ['황예환']);
+});
+
+test('앱 로그인(loginKakaoToken): 웹으로 들어온 사람은 앱에서도 같은 사람이고, 카카오 토큰은 시트에 남지 않는다', () => {
+  const { gas, k, ok, appLogin, person } = setup();
+  const web = person('김영숙');
+  const webHome = ok({ fn: 'home', token: web });
+  k.calls.length = 0;
+  const app = appLogin('김영숙');
+  assert.match(app, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(app, web);
+  assert.deepEqual(k.calls, ['https://kapi.kakao.com/v1/user/access_token_info', 'https://kapi.kakao.com/v2/user/me']);
+  const appHome = ok({ fn: 'home', token: app });
+  assert.equal(appHome.exists, webHome.exists);
+  assert.equal(appHome.me.id, webHome.me.id);
+  assert.equal(appHome.me.name, '김영숙');
+  assert.equal(gas.read().users.length, 1, '사용자가 새로 생기지 않는다');
+  assert.equal(gas.read().sessions.length, 2, '웹과 앱이 따로 로그인한다');
+  const sheet = JSON.stringify(gas.book.sheets.map((s) => s.cells));
+  assert.equal(sheet.includes(app), false);
+  assert.equal(sheet.includes(k.appToken('김영숙')), false);
+  // 앱에서 로그아웃해도 웹은 그대로
+  ok({ fn: 'logout', token: app });
+  assert.equal(ok({ fn: 'home', token: web }).me.name, '김영숙');
+  // 처음 보는 사람은 웹처럼 이름을 정하는 데서 시작한다
+  const fresh = appLogin('박철수');
+  assert.deepEqual(ok({ fn: 'home', token: fresh }), { exists: false, suggested_name: '박철수' });
+});
+
+test('앱 로그인은 이 카카오 앱의 토큰만 받는다: 다른 앱의 토큰, 틀린 토큰, 이상한 값은 login_failed', () => {
+  const { gas, k, ok, err } = setup();
+  assert.equal(err({ fn: 'loginKakaoToken', p: { accessToken: k.appToken('김영숙', true) } }), 'login_failed');
+  assert.match(gas.logs.at(-1)[1], /^다른 카카오 앱\(2222\)의 토큰이라 받지 않았어요$/);
+  assert.equal(err({ fn: 'loginKakaoToken', p: { accessToken: 'xx-' + 'a'.repeat(40) } }), 'login_failed');
+  assert.match(gas.logs.at(-1)[1], /^카카오 토큰 확인 실패: HTTP 401 -401$/);
+  for (const bad of [undefined, '', 'short', '<script>alert(1)</script>xxxxxxxxxx', 'a'.repeat(3000), 123]) {
+    assert.equal(err({ fn: 'loginKakaoToken', p: { accessToken: bad } }), 'login_failed', String(bad));
+  }
+  assert.equal(err({ fn: 'loginKakaoToken' }), 'login_failed');
+  assert.equal(gas.read().users.length, 0);
+  assert.equal(JSON.stringify(gas.logs).includes('ot-'), false, '토큰은 기록에 남지 않는다');
+
+  // 앱 ID 를 아직 모르면 설정이 덜 됐다고 알리고, 웹으로 한 번 로그인하면 저절로 적힌다
+  gas.properties.deleteProperty('KAKAO_APP_ID');
+  assert.equal(err({ fn: 'loginKakaoToken', p: { accessToken: k.appToken('김영숙') } }), 'not_configured');
+  ok({ fn: 'login', p: { code: k.code('김영숙'), redirect_uri: SITE } });
+  assert.equal(gas.properties.getProperty('KAKAO_APP_ID'), '1111');
+  assert.match(ok({ fn: 'loginKakaoToken', p: { accessToken: k.appToken('김영숙') } }).token, /^[A-Za-z0-9_-]{43}$/);
+  // 다른 앱의 토큰은 여전히 받지 않는다
+  assert.equal(err({ fn: 'loginKakaoToken', p: { accessToken: k.appToken('김영숙', true) } }), 'login_failed');
+});
+
+test('알림 받을 기기(device_register): 로그인한 기기에 묶이고, 로그아웃·탈퇴·다른 사람 로그인에 따라간다', () => {
+  const { gas, ok, err, appLogin, person } = setup();
+  const fcm = 'fcmA:' + 'x'.repeat(150);
+  assert.equal(err({ fn: 'device_register', p: { fcm_token: fcm } }), 'not_authenticated');
+  // 이름을 정하기 전에도 등록할 수 있다
+  const app = appLogin('김영숙');
+  assert.deepEqual(ok({ fn: 'device_register', p: { fcm_token: fcm, platform: 'android' }, token: app }), { ok: true });
+  let devices = gas.read().devices;
+  assert.equal(devices.length, 1);
+  assert.equal(devices[0].platform, 'android');
+  assert.equal(devices[0].user_id, gas.read().users[0].id);
+  assert.equal(devices[0].session_hash, gas.read().sessions[0].token_hash);
+
+  // 앱을 열 때마다 불러도 바뀐 것이 없으면 시트를 쓰지 않고 잠그지도 않는다
+  const writes = gas.stats.writes;
+  const locks = gas.stats.locks;
+  for (let i = 0; i < 3; i++) ok({ fn: 'device_register', p: { fcm_token: fcm }, token: app });
+  assert.equal(gas.stats.writes, writes);
+  assert.equal(gas.stats.locks, locks);
+
+  // 이상한 값
+  for (const bad of [undefined, '', 'short', 'x'.repeat(30) + ' space', 7]) assert.equal(err({ fn: 'device_register', p: { fcm_token: bad }, token: app }), 'bad_request:fcm_token');
+  assert.equal(err({ fn: 'device_register', p: { fcm_token: fcm, platform: 'web' }, token: app }), 'bad_request:platform');
+
+  // 같은 폰에 다른 사람이 들어오면 그 사람에게 옮겨 간다(한 기기는 한 줄)
+  const other = appLogin('박철수');
+  ok({ fn: 'device_register', p: { fcm_token: fcm }, token: other });
+  devices = gas.read().devices;
+  assert.equal(devices.length, 1);
+  assert.equal(devices[0].user_id, gas.read().users.find((u) => u.nickname === '박철수').id);
+
+  // 로그아웃하면 그 기기의 알림도 끝난다
+  ok({ fn: 'logout', token: other });
+  assert.equal(gas.read().devices.length, 0);
+
+  // 한 사람에 10대까지, 오래된 것부터 빠진다
+  const me = person('나');
+  for (let i = 0; i < 12; i++) ok({ fn: 'device_register', p: { fcm_token: `fcm${String(i).padStart(2, '0')}:` + 'y'.repeat(40) }, token: me });
+  devices = gas.read().devices;
+  assert.equal(devices.length, 10);
+  assert.ok(!devices.some((d) => d.fcm_token.startsWith('fcm00:') || d.fcm_token.startsWith('fcm01:')));
+
+  // 탈퇴하면 모두 지운다
+  ok({ fn: 'device_register', p: { fcm_token: fcm }, token: app });
+  ok({ fn: 'account_delete', p: { confirm: 'delete' }, token: me });
+  assert.deepEqual(gas.read().devices.map((d) => d.fcm_token), [fcm]);
+});
+
+test('새 판을 올린 뒤 setup 을 돌리기 전에도(devices 탭이 없고 캐시가 옛 모양이어도) 돈다', () => {
+  const { gas, ok, person } = setup();
+  const me = person('나');
+  // devices 탭이 아직 없는 옛 시트와 옛 캐시
+  gas.book.sheets.splice(gas.book.sheets.findIndex((s) => s.getName() === 'devices'), 1);
+  const cached = gas.read();
+  delete cached.devices;
+  gas.context.FamsosStore.cachePut(cached);
+  assert.equal(gas.book.getSheetByName('devices'), null);
+  assert.equal(ok({ fn: 'home', token: me }).me.name, '나');
+  // 처음 등록할 때 탭을 만든다
+  ok({ fn: 'device_register', p: { fcm_token: 'fcmZ:' + 'z'.repeat(60) }, token: me });
+  assert.ok(gas.book.getSheetByName('devices'));
+  assert.equal(gas.read().devices.length, 1);
 });

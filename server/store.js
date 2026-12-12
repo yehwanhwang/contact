@@ -37,7 +37,11 @@ var FamsosStore = (function () {
 
   function readTable(ss, name) {
     var sh = ss.getSheetByName(name);
-    if (!sh) throw new Error("'" + name + "' 탭이 없어요. 메뉴의 '처음 설정'(setup)을 먼저 실행해 주세요.");
+    if (!sh) {
+      // 새 판에서 생긴 탭(예: devices)을 setup 전에 읽으면 빈 표로 본다. 처음 쓸 때 save 가 탭을 만든다
+      if (name !== 'users') return { rows: [], lines: 0 };
+      throw new Error("'" + name + "' 탭이 없어요. 메뉴의 '처음 설정'(setup)을 먼저 실행해 주세요.");
+    }
     var values = sh.getDataRange().getValues();
     var header = (values[0] || []).map(String);
     var cols = SCHEMA[name];
@@ -108,6 +112,11 @@ var FamsosStore = (function () {
     var data = names.map(function (name) {
       var values = matrix(name, db[name], loaded.lines[name]);
       var sh = loaded.ss.getSheetByName(name);
+      if (!sh) {
+        sh = loaded.ss.insertSheet(name);
+        sh.getRange(1, 1, sh.getMaxRows(), values[0].length).setNumberFormat('@');
+        sh.setFrozenRows(1);
+      }
       if (sh.getMaxRows() < values.length) sh.insertRowsAfter(sh.getMaxRows(), values.length - sh.getMaxRows());
       if (sh.getMaxColumns() < values[0].length) sh.insertColumnsAfter(sh.getMaxColumns(), values[0].length - sh.getMaxColumns());
       return { range: "'" + name + "'!A1", values: values };
