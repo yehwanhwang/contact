@@ -68,6 +68,10 @@ jobs:
           cd /tmp && rm -rf logrepo && mkdir logrepo && cd logrepo
           git init -q -b ci-logs-native
           cp /tmp/latest.txt build.log
-          git add build.log
+          # 디자인 시스템 화면 캡처
+          if [ -d "$GITHUB_WORKSPACE/native-app/app/build/shots" ]; then cp -r "$GITHUB_WORKSPACE/native-app/app/build/shots" shots; fi
+          # 실패한 테스트의 까닭
+          mkdir -p tests && cp "$GITHUB_WORKSPACE"/native-app/app/build/test-results/testDebugUnitTest/*.xml tests/ 2>/dev/null || true
+          git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build ${{ github.run_number }}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" ci-logs-native

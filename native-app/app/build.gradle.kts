@@ -68,6 +68,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // 화면 캡처 테스트(Robolectric + Roborazzi)가 글꼴 같은 리소스를 읽는다
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("roborazzi.test.record", "true")
+            it.maxHeapSize = "3g"
+        }
     }
 }
 
@@ -89,4 +95,11 @@ dependencies {
     implementation("com.kakao.sdk:v2-user:2.+")
 
     testImplementation("junit:junit:4.13.2")
+    // 디자인 시스템 화면 캡처 (build/shots/*.png)
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
 }

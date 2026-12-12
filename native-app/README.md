@@ -8,7 +8,9 @@ Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, 
 | 파일 | 내용 |
 | --- | --- |
 | `ui/theme/Theme.kt` | 흑백 에디토리얼 색·글꼴(Pretendard, 숫자는 Inter Tight). 밝기는 폰 설정, 글자는 sp 라 폰 글자 크기를 따른다. 노랑은 카카오 버튼에만 |
-| `ui/Components.kt` | 버튼, 알약, 위 막대 등. 누름 영역 48dp 이상, 높이는 글자에 따라 늘어난다 |
+| `ui/Components.kt` | 버튼, 알약, 칩, 위 막대, 섹션 라벨, 지금 볼 것 블록 등 (아래 '디자인 시스템') |
+| `ui/People.kt`, `ui/Fields.kt`, `ui/Overlays.kt` | 사람·연락처 줄, 입력 칸·알림, 창·확인 창 |
+| `ui/DesignGallery.kt` | 디자인 보기(부품 모음과 예시 화면). 로그인한 뒤 '디자인 보기'로 연다 |
 | `ui/AppRoot.kt` | 로그인 화면(카카오톡 → 안 되면 카카오계정), 로그인한 뒤의 자리 화면 |
 | `data/Api.kt`, `data/Errors.kt` | 서버 부르기와 오류 문구(웹 `web/js/ui.js` 와 같은 문구) |
 | `data/Auth.kt` | 로그인 토큰 보관, 서버 `loginKakaoToken`·`home`·`logout` |
@@ -22,6 +24,23 @@ Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, 
 - 같은 번호, 20명 한도, 번호 없음, 걸 수 없는 번호는 넣지 않고 한 줄로 알린다. 뒤로 나오면 아무 말도 하지 않는다. 연락처 앱이 없는 폰이면 알리고 직접 적는 칸을 펼친다.
 - 화면에는 `PickFromPhone(existing, count, onAdd, say, openManual)` 을 '연락처 넣기' 맨 위에 놓는다(작업 6).
 - 실제 폰(특히 삼성 연락처 앱)에서 어떻게 보이는지는 폰에서 확인해야 한다.
+
+## 디자인 시스템
+
+기준은 '흑백 에디토리얼 스타일 가이드'(부부 캘린더 앱의 값)이고, 비상연락망의 접근성 규칙을 얹었다.
+
+- **값** `ui/theme/Theme.kt`: 색 `Palette`(밝은·어두운), 글자 `T`, 여백 `Space`, 크기 `Size`, 모양 `Shapes`, 움직임 `Motion`.
+  - 흰색·먹색 두 가지에 회색 보조 글자. 노랑은 카카오 버튼에만, 빨강은 지우기·나가기·알림 점에만, 사람의 색은 줄 왼쪽 4dp 막대에만.
+  - 빨강 글자는 가이드의 `#D42A27` 대신 `#C42420`(밝은 화면). `soft` 바탕 위에서도 4.5:1 을 넘게 하려고.
+  - 글자는 sp(폰 글자 크기를 따른다), 본문 17sp. 밝기는 폰 설정(`isSystemInDarkTheme`). 움직임은 폰의 '애니메이션 삭제'를 저절로 따른다.
+- **부품**: `BigButton`(Primary 는 한 화면에 하나 / Secondary / Danger), `Pill`, `Chip`, `IconBtn`, `KakaoButton`, `TopBar`, `ScreenTitle`, `SectionLabel`, `Divider`, `Notice`(지금 볼 것), `Flag`(빨간 점 상태), `Badge`, `Empty`, `Loading`, `NameMark`, `PersonBar`, `PersonRow`, `ContactRow`(줄 전체가 전화·고치기), `CallMark`, `StepRow`, `TextInput`, `Toasts`, `Sheet`, `ConfirmDialog`.
+- **규칙**
+  - 누름 영역 48dp 이상, 할 일 버튼 54dp. 높이는 `heightIn(min)` 이라 글자가 커지면 같이 커진다.
+  - 키보드·스위치 초점은 먹색 2dp 테두리(`Modifier.tap`).
+  - 부가 정보(소속, 번호)는 이름 아래 줄. 줄의 화면 읽기 이름은 보이는 글자 차례('최명자 교회 010-1111-2222 전화').
+  - 글자를 키워 폭이 18.75em 보다 좁으면 이름 칸을 숨기고 '전화'는 아이콘만, 15em 보다 좁으면 '전화'를 아래로 내린다(웹과 같은 기준).
+  - 잘못 적은 칸은 빨간 둘레와 칸 바로 아래 까닭. 화면 읽기도 함께 읽는다.
+- **테스트** `app/src/test/.../ui/`: `DesignTokensTest`(글자 4.5:1, 둘레·사람 색 3:1), `WordsTest`(이름 두 글자, 번호 표기), `DesignShotsTest`(부분마다 밝은·어두운, 글자 150%·200% 화면 캡처와 누름 영역 48dp 재기). 캡처는 `ci-logs-native` 브랜치의 `shots/` 에 올라간다.
 
 ## 빌드
 

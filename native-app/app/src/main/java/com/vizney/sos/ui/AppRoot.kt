@@ -21,6 +21,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,7 +73,7 @@ fun AppRoot() {
         }
         // 알림은 아래에, 한 번에 하나 (웹과 같다)
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)) {
-            Snackbar(it, containerColor = p.ink, contentColor = p.onInk, shape = RoundedCornerShape(14.dp))
+            ToastBox(it.visuals.message)
         }
     }
 }
@@ -151,6 +152,13 @@ private fun LoginScreen(say: (String) -> Unit) {
 private fun HomePlaceholder(name: String?) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
+    // 디자인 보기: 화면을 옮기기 전(작업 6)까지 미리 보기 앱에서 부품을 폰으로 확인하는 자리
+    var gallery by remember { mutableStateOf(false) }
+    if (gallery) {
+        BackHandler { gallery = false }
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { DesignGallery(onBack = { gallery = false }) }
+        return
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         TopBar(onBack = null, title = "비상연락망")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
@@ -159,6 +167,8 @@ private fun HomePlaceholder(name: String?) {
             Spacer(Modifier.height(8.dp))
             Text("화면은 지금 만들고 있어요. 지금은 웹 비상연락망을 써 주세요.", style = T.body, color = p.muted)
         }
+        BigButton("디자인 보기", Modifier.fillMaxWidth().padding(horizontal = 24.dp), kind = ButtonKind.Secondary) { gallery = true }
+        Spacer(Modifier.height(12.dp))
         Pill("나가기", modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp)) {
             scope.launch { Auth.signOut() }
         }
