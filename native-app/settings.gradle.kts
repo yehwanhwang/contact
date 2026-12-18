@@ -13,5 +13,5 @@ dependencyResolutionManagement {
         maven("https://devrepo.kakao.com/nexus/content/groups/public/")
     }
 }
-rootProject.name = "family-sos"
+rootProject.name = "contact"
 include(":app")

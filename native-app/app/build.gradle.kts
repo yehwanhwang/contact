@@ -9,11 +9,11 @@ val apiUrl: String = providers.gradleProperty("API_URL").get()
 val runNumber = (System.getenv("VERSION_CODE") ?: "0").toInt()
 
 android {
-    namespace = "com.vizney.sos"
+    namespace = "com.vizney.contact"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.vizney.sos"
+        applicationId = "com.vizney.contact"
         minSdk = 26
         targetSdk = 37
         versionCode = 1 + runNumber
@@ -29,9 +29,9 @@ android {
         // 플레이 스토어에 올리는 키(업로드 키)는 출시 때 따로 만들고 암호는 GitHub 비밀 값에만 둔다.
         create("preview") {
             storeFile = file("preview.keystore")
-            storePassword = "sos-preview"
+            storePassword = "contact-preview"
             keyAlias = "preview"
-            keyPassword = "sos-preview"
+            keyPassword = "contact-preview"
         }
         create("upload") {
             val ks = System.getenv("KEYSTORE_FILE")

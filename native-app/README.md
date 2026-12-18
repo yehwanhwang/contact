@@ -1,6 +1,6 @@
-# 비상연락망 안드로이드 앱 (native-app/)
+# 연락처 안드로이드 앱 (native-app/)
 
-Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, token }`)을 쓴다. 패키지 `com.vizney.sos`, 폰에 보이는 앱 이름 '연락처'(2026-12-18, 비상연락망을 품은 연락처 앱), 아이콘은 커플 캘린더와 같은 세트(먹색 바탕에 흰 카드 한 장, 카드 안에 사람). 원본은 `art/icon-sos.svg` 한 장, `python3 native-app/tools/gen-icons.py` 가 `mipmap-*/ic_launcher_background.png`·`ic_launcher_foreground.png` 와 웹 아이콘을 만든다. 테마 아이콘은 `res/drawable/ic_launcher_monochrome.xml`.
+Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, token }`)을 쓴다. 패키지 `com.vizney.contact`, 폰에 보이는 앱 이름 '연락처'(2026-12-18, 비상연락망을 품은 연락처 앱), 아이콘은 커플 캘린더와 같은 세트(먹색 바탕에 흰 카드 한 장, 카드 안에 사람). 원본은 `art/icon-contact.svg` 한 장, `python3 native-app/tools/gen-icons.py` 가 `mipmap-*/ic_launcher_background.png`·`ic_launcher_foreground.png` 와 웹 아이콘을 만든다. 테마 아이콘은 `res/drawable/ic_launcher_monochrome.xml`.
 판(AGP, Kotlin, Compose BOM)과 테마·컴포넌트는 부부 캘린더 `native-app/`(yehwanhwang/calendar, native-app 브랜치)에 맞춘다.
 
 ## 지금 들어 있는 것 (뼈대)
@@ -60,19 +60,20 @@ Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, 
 ## 빌드
 
 - 이 작업 환경에서는 안드로이드 SDK 를 받을 수 없어(dl.google.com 막힘) 빌드는 GitHub Actions(`.github/workflows/native-app.yml`)로만 확인한다.
-- `native-app/**` 가 바뀌면 어느 브랜치든 단위 테스트 → 서명한 APK → prerelease `native-N` 에 `sos-native.apk`. 빌드 기록은 `ci-logs-native` 브랜치의 `build.log`.
+- `native-app/**` 가 바뀌면 어느 브랜치든 단위 테스트 → 서명한 APK → prerelease `native-N` 에 `contact-native.apk`. 빌드 기록은 `ci-logs-native` 브랜치의 `build.log`.
 - versionCode = 1 + Actions 실행 번호.
 
 ## 서명 키
 
-- `app/preview.keystore`(별칭 `preview`, 암호 `sos-preview`)는 **미리 보기 키**다. 저장소에 있고 암호도 공개라 미리 보기 APK 에만 쓴다. 키 해시가 늘 같아 카카오 콘솔에 한 번만 등록하면 된다.
+- `app/preview.keystore`(별칭 `preview`, 암호 `contact-preview`)는 **미리 보기 키**다. 저장소에 있고 암호도 공개라 미리 보기 APK 에만 쓴다. 키 해시가 늘 같아 카카오 콘솔에 한 번만 등록하면 된다.
   - 카카오 키 해시: `hEwliHmu59QGOO+YTnJs4Z9hC7w=`
 - 플레이 스토어에 올리는 업로드 키는 출시(작업 10) 때 새로 만들고, 암호는 GitHub 비밀 값에만 둔다. 워크플로가 `KEYSTORE_FILE`·`KEYSTORE_PASSWORD`(·`KEYSTORE_ALIAS`) 환경 변수를 주면 그 키로 서명한다.
 - 서명이 다르면 서로 위에 업데이트되지 않는다. 미리 보기 앱을 지워야 스토어 앱이 깔린다.
 
 ## 카카오
 
-- 웹과 같은 카카오 앱을 쓴다. 콘솔에서 **플랫폼 → Android** 에 패키지 `com.vizney.sos` 와 위 키 해시를 등록하고, **네이티브 앱 키**를 `gradle.properties` 의 `KAKAO_NATIVE_APP_KEY` 에 넣는다(공개 값).
+- 웹과 같은 카카오 앱을 쓴다. 콘솔에서 **플랫폼 → Android** 에 패키지 `com.vizney.contact` 와 위 키 해시를 등록하고, **네이티브 앱 키**를 `gradle.properties` 의 `KAKAO_NATIVE_APP_KEY` 에 넣는다(공개 값).
+- 2026-12-18 패키지를 `com.vizney.sos` 에서 `com.vizney.contact` 로 바꿨다. 키 해시는 그대로지만 콘솔 Android 플랫폼에 새 패키지를 등록해야 앱 카카오 로그인이 된다. 옛 `com.vizney.sos` 미리 보기 앱은 폰에 따로 남으니 지운다.
 - 네이티브 앱 키는 넣어 두었다(2026-12-12). 키가 비어 있으면 앱은 깔리고 열리지만 '카카오로 시작하기'가 '준비되지 않았어요'라고만 한다.
 - 서버의 `loginKakaoToken`(작업 5)이 카카오 액세스 토큰의 앱 ID 를 확인하고 로그인 토큰을 준다. 웹과 회원번호가 같아 웹 계정이 그대로 열린다. 새 `Code.gs` 를 올리기 전에는 로그인 끝에 '서버가 아직 앱 로그인을 받지 못해요'가 뜬다.
 - 알림 받을 기기는 `device_register`(`{ fcm_token, platform: 'android' }`)로 서버에 알린다. 앱을 열 때마다 불러도 된다(바뀐 것이 없으면 시트를 쓰지 않는다). 앱 쪽 연결은 작업 9.

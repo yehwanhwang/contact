@@ -1,4 +1,4 @@
-"""비상연락망 앱·웹 아이콘을 native-app/art/icon-sos.svg 한 장에서 만든다(커플 캘린더와 같은 세트).
+"""연락처 앱·비상연락망 웹 아이콘을 native-app/art/icon-contact.svg 한 장에서 만든다(커플 캘린더와 같은 세트).
 
     python3 native-app/tools/gen-icons.py        (저장소 맨 위에서. google-chrome 과 Pillow 필요)
 
@@ -12,7 +12,7 @@ import os, re, shutil, subprocess, tempfile
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SVG = os.path.join(ROOT, 'native-app/art/icon-sos.svg')
+SVG = os.path.join(ROOT, 'native-app/art/icon-contact.svg')
 RES = os.path.join(ROOT, 'native-app/app/src/main/res')
 WEB = os.path.join(ROOT, 'web/icons')
 DENS = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
