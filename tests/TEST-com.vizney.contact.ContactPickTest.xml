@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vizney.contact.ContactPickTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-18T13:59:23.398Z" hostname="runnervmee2he" time="0.028">
+  <properties/>
+  <testcase name="limitIsTwenty" classname="com.vizney.contact.ContactPickTest" time="0.017"/>
+  <testcase name="backingOutIsQuiet" classname="com.vizney.contact.ContactPickTest" time="0.001"/>
+  <testcase name="noNameUsesNumber" classname="com.vizney.contact.ContactPickTest" time="0.004"/>
+  <testcase name="contactsPermissionsAsDecided" classname="com.vizney.contact.ContactPickTest" time="0.003"/>
+  <testcase name="badNumbers" classname="com.vizney.contact.ContactPickTest" time="0.001"/>
+  <testcase name="picksGoStraightIn" classname="com.vizney.contact.ContactPickTest" time="0.0"/>
+  <testcase name="sameNumberNotTwice" classname="com.vizney.contact.ContactPickTest" time="0.0"/>
+  <testcase name="noContactsAppOpensManual" classname="com.vizney.contact.ContactPickTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

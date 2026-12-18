@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vizney.contact.ui.DesignShotsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-18T13:59:23.881Z" hostname="runnervmee2he" time="18.667">
+  <properties/>
+  <testcase name="everyPartLightAndDark" classname="com.vizney.contact.ui.DesignShotsTest" time="11.874"/>
+  <testcase name="bigText" classname="com.vizney.contact.ui.DesignShotsTest" time="1.924"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

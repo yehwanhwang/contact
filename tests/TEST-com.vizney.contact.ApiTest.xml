@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vizney.contact.ApiTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-18T13:59:23.331Z" hostname="runnervmee2he" time="0.064">
+  <properties/>
+  <testcase name="okReturnsData" classname="com.vizney.contact.ApiTest" time="0.053"/>
+  <testcase name="errorCodeDropsDetail" classname="com.vizney.contact.ApiTest" time="0.001"/>
+  <testcase name="brokenReplies" classname="com.vizney.contact.ApiTest" time="0.001"/>
+  <testcase name="everyCodeHasKoreanText" classname="com.vizney.contact.ApiTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

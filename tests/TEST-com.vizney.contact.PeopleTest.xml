@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vizney.contact.PeopleTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-18T13:59:23.572Z" hostname="runnervmee2he" time="0.02">
+  <properties/>
+  <testcase name="phoneLabels" classname="com.vizney.contact.PeopleTest" time="0.004"/>
+  <testcase name="searchByOrgAndTitle" classname="com.vizney.contact.PeopleTest" time="0.003"/>
+  <testcase name="searchByNumber" classname="com.vizney.contact.PeopleTest" time="0.001"/>
+  <testcase name="searchByName" classname="com.vizney.contact.PeopleTest" time="0.0"/>
+  <testcase name="oddNumbersStayAsWritten" classname="com.vizney.contact.PeopleTest" time="0.001"/>
+  <testcase name="subLineIsOrgThenPhone" classname="com.vizney.contact.PeopleTest" time="0.003"/>
+  <testcase name="koreanFirstThenEnglishThenOthers" classname="com.vizney.contact.PeopleTest" time="0.001"/>
+  <testcase name="buildMergesAccountsAndDuplicates" classname="com.vizney.contact.PeopleTest" time="0.002"/>
+  <testcase name="sectionHeads" classname="com.vizney.contact.PeopleTest" time="0.002"/>
+  <testcase name="searchByInitials" classname="com.vizney.contact.PeopleTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vizney.contact.NotesTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-18T13:59:23.430Z" hostname="runnervmee2he" time="0.137">
+  <properties/>
+  <testcase name="recentPlacesNewestFirstNoRepeats" classname="com.vizney.contact.NotesTest" time="0.005"/>
+  <testcase name="groupsAddOnceAfterDefaults" classname="com.vizney.contact.NotesTest" time="0.002"/>
+  <testcase name="longDateReads" classname="com.vizney.contact.NotesTest" time="0.011"/>
+  <testcase name="keyOrIdChangeIsSamePerson" classname="com.vizney.contact.NotesTest" time="0.002"/>
+  <testcase name="firstScanRemembersEveryoneWithoutNotifying" classname="com.vizney.contact.NotesTest" time="0.0"/>
+  <testcase name="searchFindsGroupPlaceMemo" classname="com.vizney.contact.NotesTest" time="0.067"/>
+  <testcase name="emptyReadChangesNothing" classname="com.vizney.contact.NotesTest" time="0.0"/>
+  <testcase name="orgHintsMostUsedFirst" classname="com.vizney.contact.NotesTest" time="0.004"/>
+  <testcase name="newContactGetsSavedDateAndIsWaiting" classname="com.vizney.contact.NotesTest" time="0.0"/>
+  <testcase name="waitingEndsWhenSomethingIsLeftOrLater" classname="com.vizney.contact.NotesTest" time="0.0"/>
+  <testcase name="backupCarriesOnlyNotes" classname="com.vizney.contact.NotesTest" time="0.002"/>
+  <testcase name="subLineOrgThenContextThenPhone" classname="com.vizney.contact.NotesTest" time="0.002"/>
+  <testcase name="manyAtOnceIsASyncNotNewPeople" classname="com.vizney.contact.NotesTest" time="0.009"/>
+  <testcase name="notesFollowTheirContact" classname="com.vizney.contact.NotesTest" time="0.002"/>
+  <testcase name="deletedContactKeepsNote" classname="com.vizney.contact.NotesTest" time="0.001"/>
+  <testcase name="bookSurvivesFileRoundTrip" classname="com.vizney.contact.NotesTest" time="0.024"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
