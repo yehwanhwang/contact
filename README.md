@@ -76,7 +76,7 @@
 
 ## 지금 상태
 
-코드는 끝까지 만들었고, 이 저장소 안에서 돌릴 수 있는 것은 모두 테스트했다(124개). 2026년 11월 20일에 `https://sos.vizney.com/`으로 올렸다(GitHub Pages 저장소 `sos`, Cloudflare를 거친다). 서버 응답과 카카오 로그인까지는 운영자가 확인했고, 실제 폰에서 한 바퀴 도는 것은 아직이다. 3.2에서 화면을 다듬었고, 3.3에서 접근성 점검(WCAG 2.1 AA)으로 찾은 것을 고치고 밝기와 글자 크기를 폰 설정에 따르게 했다3.4에서 서버를 기다리지 않게 하고(기기에 둔 사본, 뒤에서 보내는 저장) 화면 모양을 다시 짰다. 3.5에서 연결된 가족의 이름과 번호가 따로 넣지 않아도 목록에 보이게 했다(들어올 때 내 전화번호를 받는다. 서버도 바뀌었으니 `Code.gs`를 다시 붙여 넣고 '처음 설정'을 한 번 더 돌린다)(찾은 것과 고친 방법은 [docs/SIMULATION.md](docs/SIMULATION.md) 맨 위).
+코드는 끝까지 만들었고, 이 저장소 안에서 돌릴 수 있는 것은 모두 테스트했다(124개). 2026년 11월 20일에 `https://sos.vizney.com/`으로 올렸다(GitHub Pages, Cloudflare를 거친다. 2026-12-18부터 이 저장소의 `gh-pages` 브랜치가 사이트다. 그 전에는 따로 둔 `sos` 저장소였다). 서버 응답과 카카오 로그인까지는 운영자가 확인했고, 실제 폰에서 한 바퀴 도는 것은 아직이다. 3.2에서 화면을 다듬었고, 3.3에서 접근성 점검(WCAG 2.1 AA)으로 찾은 것을 고치고 밝기와 글자 크기를 폰 설정에 따르게 했다3.4에서 서버를 기다리지 않게 하고(기기에 둔 사본, 뒤에서 보내는 저장) 화면 모양을 다시 짰다. 3.5에서 연결된 가족의 이름과 번호가 따로 넣지 않아도 목록에 보이게 했다(들어올 때 내 전화번호를 받는다. 서버도 바뀌었으니 `Code.gs`를 다시 붙여 넣고 '처음 설정'을 한 번 더 돌린다)(찾은 것과 고친 방법은 [docs/SIMULATION.md](docs/SIMULATION.md) 맨 위).
 
 | 영역 | 확인한 방법 | 결과 |
 |---|---|---|
@@ -241,7 +241,7 @@ E2E는 처음 한 번 `npm i -D playwright && npx playwright install chromium`�
 
 ## 고친 뒤 다시 올리기
 
-- **화면(`web/`)**: `node tools/release.mjs ../sos` 로 저장소 폴더에 옮긴 다음 커밋해 올린다. css 와 js 는 내용의 지문이 붙은 폴더(`css-1a2b3c4d/`, `js-1a2b3c4d/`)로 들어가고 `index.html`이 그 폴더를 가리킨다(이름이 그대로면 폰이 옛 파일을 몇 시간 붙잡고 있어 고친 것과 옛것이 섞여 보인다). 손으로 올릴 때는 고친 파일만 GitHub 저장소에 다시 올린다. `config.js`는 덮어쓰지 않게 조심한다(저장소의 것에 실제 주소와 키가 들어 있다). 내 도메인을 쓰면 저장소의 `CNAME` 파일도 지우지 않는다. 화면 파일은 서로 맞물려 있으니 고친 것을 한 번에(한 커밋으로) 올린다. 뺀 파일은 저장소에서도 지운다(3.3에서 뺀 `js/theme.js`, `js/theme-switch.js`, 3.4에서 뺀 `fonts/vz-sans-400.woff2`·`500`·`700`).
+- **화면(`web/`)**: 사이트는 이 저장소의 `gh-pages` 브랜치다. 처음 한 번 `git worktree add ../site gh-pages` 로 그 브랜치를 옆 폴더에 꺼내 두고, 올릴 때마다 `node tools/release.mjs ../site` → `../site` 에서 커밋 → `git push origin gh-pages`. css 와 js 는 내용의 지문이 붙은 폴더(`css-1a2b3c4d/`, `js-1a2b3c4d/`)로 들어가고 `index.html`이 그 폴더를 가리킨다(이름이 그대로면 폰이 옛 파일을 몇 시간 붙잡고 있어 고친 것과 옛것이 섞여 보인다). 손으로 올릴 때는 고친 파일만 GitHub 저장소에 다시 올린다. `config.js`는 덮어쓰지 않게 조심한다(저장소의 것에 실제 주소와 키가 들어 있다). 내 도메인을 쓰면 저장소의 `CNAME` 파일도 지우지 않는다. 화면 파일은 서로 맞물려 있으니 고친 것을 한 번에(한 커밋으로) 올린다. 뺀 파일은 저장소에서도 지운다(3.3에서 뺀 `js/theme.js`, `js/theme-switch.js`, 3.4에서 뺀 `fonts/vz-sans-400.woff2`·`500`·`700`).
 - **Cloudflare를 거치는 주소라면** 올린 뒤(Actions의 pages 배포가 끝난 뒤) Cloudflare → **캐싱(Caching) → 구성(Configuration) → 캐시 제거(Purge Cache) → 모든 항목 제거(Purge Everything)**를 한 번 누른다. 누르지 않으면 Cloudflare가 예전 JS·CSS를 얼마 동안 그대로 내준다. 폰이 들고 있는 것은 Cloudflare **브라우저 캐시 TTL**만큼 더 간다. 이 값이 GitHub의 10분보다 길면 Cloudflare 값이 쓰이므로, 같은 화면의 브라우저 캐시 TTL을 'Respect Existing Headers(기존 헤더 준수)'로 두면 10분 안에 새 화면으로 바뀐다.
 - **서버(`server/`)**: `npm run build`로 `apps-script/Code.gs`를 다시 만들어 편집기에 통째로 붙여 넣고, **배포 → 배포 관리 → 연필(수정) → 버전: 새 버전 → 배포**. 웹 앱 주소는 그대로다. '새 배포'를 하면 주소가 바뀌어 `config.js`도 바꿔야 한다.
 - **글꼴**: 화면에 KS X 1001 밖의 글자를 새로 넣었다면 `npm run fonts -- <PretendardVariable.woff2>`(`pip install fonttools brotli` 필요. 원본은 npm의 `pretendard` 묶음에 있다)로 `web/fonts/vz-sans-var.woff2`를 다시 만든다.

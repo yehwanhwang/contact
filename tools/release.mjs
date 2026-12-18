@@ -1,5 +1,6 @@
-// 올리기: web/ 을 GitHub Pages 저장소 폴더로 옮긴다.
-//   node tools/release.mjs ../sos
+// 올리기: web/ 을 사이트 브랜치(gh-pages)를 꺼낸 폴더로 옮긴다.
+//   git worktree add ../site gh-pages   (처음 한 번)
+//   node tools/release.mjs ../site
 //
 // 화면 파일(css, js)은 내용의 지문이 붙은 폴더(css-1a2b3c4d/, js-1a2b3c4d/)에 넣고 index.html 과 privacy.html 이 그 폴더를 가리키게 한다.
 // 브라우저는 새로 고쳐도 css 와 js 를 한동안(Cloudflare 가 4시간으로 늘린다) 다시 받지 않는다.
@@ -18,7 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
 const out = resolve(process.argv[2] || '');
 if (!process.argv[2] || !existsSync(join(out, 'CNAME')) || !existsSync(join(out, 'config.js'))) {
-  console.error('올릴 저장소 폴더를 알려 주세요(CNAME 과 config.js 가 있는 곳): node tools/release.mjs ../sos');
+  console.error('올릴 저장소 폴더를 알려 주세요(CNAME 과 config.js 가 있는 곳): node tools/release.mjs ../site');
   process.exit(1);
 }
 
