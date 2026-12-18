@@ -117,7 +117,7 @@ private fun LoginScreen(say: (String) -> Unit) {
             Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(96.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("비상연락망", style = T.title, modifier = Modifier.semantics { heading() })
+        Text("연락처", style = T.title, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(10.dp))
         Text("연락이 안 될 때 전화해 볼 사람을 적어 두고, 연결된 사람끼리 봐요.", style = T.body, color = p.muted)
         Spacer(Modifier.height(64.dp))
@@ -168,7 +168,7 @@ private fun HomePlaceholder(name: String?) {
         return
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        TopBar(onBack = null, title = "비상연락망")
+        TopBar(onBack = null, title = "연락처")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Spacer(Modifier.height(24.dp))
             Text(if (name != null) "${name}님, 들어왔어요." else "들어왔어요.", style = T.bodyBold)
