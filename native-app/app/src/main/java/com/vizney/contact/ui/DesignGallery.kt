@@ -58,6 +58,10 @@ val GalleryParts: List<GalleryPart> = listOf(
     GalleryPart("people-list") { ExamplePeopleList() },
     GalleryPart("people-search") { ExamplePeopleSearch() },
     GalleryPart("people-detail") { ExamplePersonDetail() },
+    // 만남 기록 (작업 2): 알림 켜기 안내, 새로 저장한 사람의 그룹 칩 화면, 고른 뒤
+    GalleryPart("note-notify") { ExampleNotifyNotice() },
+    GalleryPart("note-new") { ExampleNoteNew() },
+    GalleryPart("note-picked") { ExampleNotePicked() },
 )
 
 @Composable

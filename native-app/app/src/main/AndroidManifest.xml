@@ -5,6 +5,10 @@
     <!-- 연락처 앱: 폰 연락처를 읽고(사람 탭) 이름을 정돈한다(작업 3). 연락처는 서버로 보내지 않는다 -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- 새로 저장한 사람 알림(작업 2). 안드로이드 13+ 에서 사람 탭이 한 번 묻는다 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 폰을 다시 켠 뒤 새 연락처 알아채기를 다시 걸어 두려고 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- 카카오톡이 깔려 있는지 보려면 필요 (안드로이드 11+) -->
     <queries>
@@ -13,7 +17,9 @@
 
     <application
         android:name=".App"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules_old"
+        android:dataExtractionRules="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -31,6 +37,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 새로 저장한 연락처 알아채기: 폰 연락처가 바뀌면 깨어난다(device/NewContacts.kt) -->
+        <service
+            android:name=".device.ContactsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".device.ContactsJobBoot"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 카카오계정 로그인 화면에서 앱으로 돌아오는 주소 -->
         <activity

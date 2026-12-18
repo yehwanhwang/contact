@@ -20,7 +20,7 @@ data class PhoneLine(val number: String, val label: String) {
 
 /**
  * 폰 연락처의 한 사람. 이름과 번호, 회사 칸(소속·직함)은 폰 연락처에 있는 그대로다.
- * 그룹·만난 곳·저장한 날 같은 이 앱의 기록은 작업 2 에서 폰 안 데이터베이스에 따로 둔다.
+ * 그룹·만난 곳·저장한 날 같은 이 앱의 기록은 폰 안 기록장(Notes.kt 의 NoteBook)에 따로 둔다.
  */
 data class Person(
     val id: Long,
@@ -135,15 +135,17 @@ fun sectionsOf(people: List<Person>): List<Pair<String, List<Person>>> =
  *  - 이름: 그대로('철수'), 초성('ㄱㅊㅅ'), 섞어서('김ㅊ') 모두 된다.
  *  - 소속·직함: 글자가 들어 있으면('abc' 는 'ABC전자'도 찾는다).
  *  - 번호: 숫자를 세 개 이상 적으면 번호 가운데 어디든('5678', '010-1234').
+ *  - 만남 기록: noteOf 를 주면 그룹·만난 곳·메모에 글자가 들어 있어도 찾는다('회사', '결혼식').
  */
-fun searchPeople(people: List<Person>, query: String): List<Person> {
+fun searchPeople(people: List<Person>, query: String, noteOf: ((Person) -> Note?)? = null): List<Person> {
     val q = query.filterNot { it.isWhitespace() }.lowercase()
     if (q.isEmpty()) return people
     val digits = q.filter { it in '0'..'9' }
     val numberQuery = digits.length >= 3 && q.all { it in '0'..'9' || it == '-' || it == '+' }
     return people.filter { p ->
         if (numberQuery) p.phones.any { it.digits.contains(digits) } || matchesName(p.name, q)
-        else matchesName(p.name, q) || listOfNotNull(p.org, p.title).any { it.filterNot(Char::isWhitespace).lowercase().contains(q) }
+        else matchesName(p.name, q) || (listOfNotNull(p.org, p.title) + noteOf?.invoke(p).let { n -> listOfNotNull(n?.group, n?.place, n?.memo) })
+            .any { it.filterNot(Char::isWhitespace).lowercase().contains(q) }
     }
 }
 

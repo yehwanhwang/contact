@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 아이콘(상태 표시줄, 모양만 쓴다): 앱 아이콘의 흰 카드에서 사람을 뚫은 모양을 24dp 에 맞게 잘라 키웠다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <group android:translateX="-34" android:translateY="-35.4">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M44.3,37.83 H63.7 A7.88,7.88 0 0 1 71.58,45.71 V65.11 A7.88,7.88 0 0 1 63.7,72.99 H44.3 A7.88,7.88 0 0 1 36.42,65.11 V45.71 A7.88,7.88 0 0 1 44.3,37.83 Z M48.09,51.19 A5.91,5.91 0 1 0 59.91,51.19 A5.91,5.91 0 1 0 48.09,51.19 Z M43.31,68.2 C43.31,62.44 47.81,60.05 54.0,60.05 C60.19,60.05 64.69,62.44 64.69,68.2 Q64.69,69.89 63.0,69.89 H45.0 Q43.31,69.89 43.31,68.2 Z" />
+    </group>
+</vector>
