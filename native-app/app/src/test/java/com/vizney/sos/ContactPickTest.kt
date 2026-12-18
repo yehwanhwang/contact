@@ -44,10 +44,13 @@ class ContactPickTest {
         assertFalse((decidePick(PhonePick.Unreadable, emptyList(), 0) as PickOutcome.Tell).openManual)
     }
 
-    @Test fun noContactsPermission() {
-        // 권한 없이 고른다: 연락처 권한을 묻는 줄이 매니페스트에 들어오면 안 된다
+    @Test fun contactsPermissionsAsDecided() {
+        // 2026-12-18 결정: 연락처 앱이 되어 폰 연락처를 읽고(사람 탭) 고친다(이름 정돈). '권한 없이 한 분씩 고르기'는 뒤집었다.
+        // 통화 기록은 플레이 정책상 기본 전화 앱만 받을 수 있어 묻지 않는다.
         val manifest = File("src/main/AndroidManifest.xml").readText()
-        assertFalse(manifest.contains("READ_CONTACTS"))
-        assertFalse(manifest.contains("WRITE_CONTACTS"))
+        assertTrue(manifest.contains("android.permission.READ_CONTACTS"))
+        assertTrue(manifest.contains("android.permission.WRITE_CONTACTS"))
+        assertFalse(manifest.contains("READ_CALL_LOG"))
+        assertFalse(manifest.contains("WRITE_CALL_LOG"))
     }
 }

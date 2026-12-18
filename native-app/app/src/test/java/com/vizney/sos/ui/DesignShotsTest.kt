@@ -80,7 +80,7 @@ class DesignShotsTest {
 
     @Test fun bigText() {
         start()
-        val parts = GalleryParts.filter { it.name in setOf("rows", "buttons", "example-home", "example-person") }
+        val parts = GalleryParts.filter { it.name in setOf("rows", "buttons", "example-home", "example-person", "app-tabs", "people-list", "people-detail") }
         for (part in parts) {
             shoot(Look(part, false, 1.5f, 400))
             shoot(Look(part, false, 2f, 360))

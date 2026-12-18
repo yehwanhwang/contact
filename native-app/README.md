@@ -1,6 +1,6 @@
 # 비상연락망 안드로이드 앱 (native-app/)
 
-Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, token }`)을 쓴다. 패키지 `com.vizney.sos`, 앱 이름 '비상연락망', 아이콘은 커플 캘린더와 같은 세트(먹색 바탕에 흰 카드 한 장, 카드 안에 사람). 원본은 `art/icon-sos.svg` 한 장, `python3 native-app/tools/gen-icons.py` 가 `mipmap-*/ic_launcher_background.png`·`ic_launcher_foreground.png` 와 웹 아이콘을 만든다. 테마 아이콘은 `res/drawable/ic_launcher_monochrome.xml`.
+Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, token }`)을 쓴다. 패키지 `com.vizney.sos`, 폰에 보이는 앱 이름 '연락처'(2026-12-18, 비상연락망을 품은 연락처 앱), 아이콘은 커플 캘린더와 같은 세트(먹색 바탕에 흰 카드 한 장, 카드 안에 사람). 원본은 `art/icon-sos.svg` 한 장, `python3 native-app/tools/gen-icons.py` 가 `mipmap-*/ic_launcher_background.png`·`ic_launcher_foreground.png` 와 웹 아이콘을 만든다. 테마 아이콘은 `res/drawable/ic_launcher_monochrome.xml`.
 판(AGP, Kotlin, Compose BOM)과 테마·컴포넌트는 부부 캘린더 `native-app/`(yehwanhwang/calendar, native-app 브랜치)에 맞춘다.
 
 ## 지금 들어 있는 것 (뼈대)
@@ -16,10 +16,24 @@ Kotlin + Jetpack Compose. 서버는 웹과 같은 Apps Script 웹 앱(`{ fn, p, 
 | `data/Auth.kt` | 로그인 토큰 보관, 서버 `loginKakaoToken`·`home`·`logout` |
 | `data/Phone.kt` | 전화번호 정리·표기·붙여 넣은 글 나누기(웹 `web/js/phone.js` 를 그대로 옮김, 같은 테스트) |
 | `data/ContactPick.kt`, `device/PhoneContacts.kt`, `ui/PickContact.kt` | 폰 연락처에서 한 분 고르기(아래) |
+| `ui/Tabs.kt`, `ui/PeopleTab.kt` | 아래 탭 4개(사람·정리·통계·비상)와 사람 탭(아래 '사람 탭') |
+| `data/People.kt`, `device/PhoneBook.kt` | 폰 연락처를 사람 목록으로 묶기·가나다순·찾기, 폰에서 읽기 |
+
+## 사람 탭 (연락처 앱 작업 1)
+
+- 2026-12-18 결정으로 앱은 비상연락망을 품은 연락처 앱이 됐다. 아래 탭은 사람·정리·통계·비상이고, 사람·정리·통계는 **로그인 없이** 쓴다. 카카오 로그인은 비상 탭에서만 묻는다.
+- 연락처 권한 `READ_CONTACTS`·`WRITE_CONTACTS` 를 받는다(처음 사람 탭에서 한 번 묻는다. 거절하고 '다시 묻지 않음'이면 설정으로 보낸다). 통화 기록 권한은 받지 않는다(플레이 정책). `ContactPickTest.contactsPermissionsAsDecided` 가 지킨다.
+- 읽은 연락처는 폰 안에서만 쓰고 서버로 보내지 않는다. 서버에는 비상연락망만 간다.
+- 목록은 한글(ㄱ~ㅎ, 쌍자음은 홑자음 묶음) → 영문(A~Z) → 나머지(#) 차례, 즐겨찾기(폰 연락처 별표)는 맨 위에 한 번 더. 이름 아래 한 줄은 소속 · 직함(폰 연락처 회사 칸), 없으면 번호.
+- 찾기: 이름, 초성(`ㄱㅊㅅ`), 섞어서(`김ㅊ`), 소속·직함, 번호(숫자 세 개 이상). 띄어쓰기는 무시한다.
+- 같은 사람의 같은 번호가 여러 계정에 겹쳐 있으면 하나만 보인다. 다른 앱에서 연락처를 저장하거나 고치면 목록이 저절로 바뀐다.
+- 한 사람 화면: 번호마다 전화 줄(누르면 전화 앱), '연락처 앱에서 열기'(고치기·지우기는 폰 연락처 앱에서).
+- 그룹·만난 곳·저장한 날은 작업 2(폰 안 데이터베이스), 이름 정돈은 작업 3 에서 얹는다. 정리·통계 탭은 지금 자리만 있다.
+- 화면 캡처: 디자인 보기의 `app-tabs`, `people-ask`, `people-list`, `people-search`, `people-detail`.
 
 ## 폰 연락처에서 고르기
 
-- 폰의 연락처 앱을 `ACTION_PICK` + `Phone.CONTENT_TYPE` 으로 띄워 **번호 한 줄**을 고르게 한다. 연락처 앱이 고른 줄만 임시로 읽게 해 주므로 `READ_CONTACTS` 권한을 묻지 않는다(매니페스트에 연락처 권한이 들어오면 `ContactPickTest` 가 실패한다).
+- 폰의 연락처 앱을 `ACTION_PICK` + `Phone.CONTENT_TYPE` 으로 띄워 **번호 한 줄**을 고르게 한다. 이 길은 연락처 권한 없이도 된다. 앱이 연락처 권한을 받게 됐으므로(위 '사람 탭') 비상 탭을 옮길 때(작업 5) 사람 목록에서 바로 고르는 길로 바꿀 수 있다.
 - 한 번에 한 분. 누르면 바로 들어가고(묻지 않는다), 더 넣으려면 버튼을 다시 누른다. 번호가 여러 개인 분은 연락처 앱이 고른 번호를 준다.
 - 같은 번호, 20명 한도, 번호 없음, 걸 수 없는 번호는 넣지 않고 한 줄로 알린다. 뒤로 나오면 아무 말도 하지 않는다. 연락처 앱이 없는 폰이면 알리고 직접 적는 칸을 펼친다.
 - 화면에는 `PickFromPhone(existing, count, onAdd, say, openManual)` 을 '연락처 넣기' 맨 위에 놓는다(작업 6).

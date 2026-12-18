@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,26 +57,45 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** 앱의 맨 바깥: 로그인 여부에 따라 화면을 고른다. 화면 하나하나는 작업 6 '화면 옮기기'에서 채운다. */
+/**
+ * 앱의 맨 바깥: 아래 탭 4개(사람·정리·통계·비상).
+ * 연락처(사람·정리·통계)는 로그인 없이 쓰고, 카카오 로그인은 비상 탭에서만 묻는다(2026-12-18 결정).
+ */
 @Composable
 fun AppRoot() {
     val p = LocalPalette.current
-    val auth by Auth.state.collectAsState()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val say: (String) -> Unit = { msg -> scope.launch { snack.showSnackbar(msg) } }
-    Box(Modifier.fillMaxSize().background(p.bg)) {
-        when (val a = auth) {
-            AuthState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = p.ink, strokeWidth = 2.dp)
+    var tab by rememberSaveable { mutableStateOf(HomeTab.People) }
+    Column(Modifier.fillMaxSize().background(p.bg)) {
+        Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+            when (tab) {
+                HomeTab.People -> PeopleTab(say)
+                HomeTab.Tidy -> SoonTab("정리", "어디서 만났는지 비어 있는 사람과 서식이 다른 이름을 모아, 한 명씩 빠르게 채워요.")
+                HomeTab.Stats -> SoonTab("통계", "이번 달 새로 저장한 사람과 그룹별 비율을 보여 줘요.")
+                HomeTab.Sos -> SosTab(say)
             }
-            AuthState.LoggedOut -> LoginScreen(say)
-            is AuthState.LoggedIn -> HomePlaceholder(a.name)
+            // 알림은 아래에, 한 번에 하나 (웹과 같다)
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
+                ToastBox(it.visuals.message)
+            }
         }
-        // 알림은 아래에, 한 번에 하나 (웹과 같다)
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)) {
-            ToastBox(it.visuals.message)
+        TabBar(tab, onSelect = { tab = it }, modifier = Modifier.navigationBarsPadding())
+    }
+}
+
+/** 비상 탭: 로그인 전에는 카카오 로그인, 로그인한 뒤에는 비상연락망 */
+@Composable
+private fun SosTab(say: (String) -> Unit) {
+    val p = LocalPalette.current
+    val auth by Auth.state.collectAsState()
+    when (val a = auth) {
+        AuthState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = p.ink, strokeWidth = 2.dp)
         }
+        AuthState.LoggedOut -> LoginScreen(say)
+        is AuthState.LoggedIn -> SosHome(a.name)
     }
 }
 
@@ -108,18 +128,20 @@ private fun LoginScreen(say: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(28.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
     ) {
-        Spacer(Modifier.height(96.dp))
+        Spacer(Modifier.height(48.dp))
         // 앱 아이콘 그대로(먹색 바탕 + 흰 카드 + 사람). 108dp 두 겹 중 가운데 72dp 가 보이게 64 → 96 으로 그린다
         Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
             Image(painterResource(R.mipmap.ic_launcher_background), contentDescription = null, modifier = Modifier.requiredSize(96.dp))
             Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(96.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("연락처", style = T.title, modifier = Modifier.semantics { heading() })
+        Text("비상연락망", style = T.title, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(10.dp))
         Text("연락이 안 될 때 전화해 볼 사람을 적어 두고, 연결된 사람끼리 봐요.", style = T.body, color = p.muted)
+        Spacer(Modifier.height(8.dp))
+        Text("가족과 연결하려고 여기서만 로그인해요. 사람·정리·통계는 로그인 없이 써요.", style = T.sub, color = p.muted)
         Spacer(Modifier.height(64.dp))
         KakaoButton(if (busy) "들어가는 중…" else "카카오로 시작하기", modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             if (BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()) {
@@ -148,10 +170,10 @@ private fun LoginScreen(say: (String) -> Unit) {
     }
 }
 
-// ---- 로그인한 뒤 (자리만) ----
+// ---- 로그인한 뒤 (자리만, 비상 탭 화면은 작업 5) ----
 
 @Composable
-private fun HomePlaceholder(name: String?) {
+private fun SosHome(name: String?) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     // 디자인 보기: 화면을 옮기기 전(작업 6)까지 미리 보기 앱에서 부품을 폰으로 확인하는 자리
@@ -159,16 +181,16 @@ private fun HomePlaceholder(name: String?) {
     var pickTrial by remember { mutableStateOf(false) }
     if (pickTrial) {
         BackHandler { pickTrial = false }
-        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { PickTrial(onBack = { pickTrial = false }) }
+        Box(Modifier.fillMaxSize()) { PickTrial(onBack = { pickTrial = false }) }
         return
     }
     if (gallery) {
         BackHandler { gallery = false }
-        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { DesignGallery(onBack = { gallery = false }) }
+        Box(Modifier.fillMaxSize()) { DesignGallery(onBack = { gallery = false }) }
         return
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        TopBar(onBack = null, title = "연락처")
+    Column(Modifier.fillMaxSize()) {
+        TopBar(onBack = null, title = "비상")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Spacer(Modifier.height(24.dp))
             Text(if (name != null) "${name}님, 들어왔어요." else "들어왔어요.", style = T.bodyBold)

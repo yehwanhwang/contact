@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 연락처 앱: 폰 연락처를 읽고(사람 탭) 이름을 정돈한다(작업 3). 연락처는 서버로 보내지 않는다 -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
 
     <!-- 카카오톡이 깔려 있는지 보려면 필요 (안드로이드 11+) -->
     <queries>

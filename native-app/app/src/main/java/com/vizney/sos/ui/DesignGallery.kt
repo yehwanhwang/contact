@@ -52,6 +52,12 @@ val GalleryParts: List<GalleryPart> = listOf(
     GalleryPart("overlays") { GalleryOverlays() },
     GalleryPart("example-home") { ExampleHome() },
     GalleryPart("example-person") { ExamplePerson() },
+    // 연락처 앱 (작업 1): 아래 탭, 권한 묻기, 사람 목록·찾기, 한 사람
+    GalleryPart("app-tabs") { ExampleTabBar() },
+    GalleryPart("people-ask") { ExampleContactsAsk() },
+    GalleryPart("people-list") { ExamplePeopleList() },
+    GalleryPart("people-search") { ExamplePeopleSearch() },
+    GalleryPart("people-detail") { ExamplePersonDetail() },
 )
 
 @Composable
